@@ -1,5 +1,7 @@
 package com.juniverse.pdf.tools;
 
+import org.springframework.util.StringUtils;
+
 /**
  *
  * @author Java Universe
@@ -11,7 +13,7 @@ public final class FileTools {
     }
 
     public static String getExtension(String in, String ext) {
-        if (in == null) {
+        if (!StringUtils.hasText(in)) {
             return "unnamed" + ext;
         }
         int index = in.lastIndexOf(".");

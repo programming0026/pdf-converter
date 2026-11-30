@@ -72,6 +72,7 @@ Base: `/api/pdf` · Todos son `POST` con `multipart/form-data`.
 | `/compress/document` | `file` | PDF `*_compress.pdf` |
 | `/remove` | `file`, `password` (**Base64**) | PDF `*_rm_pwd.pdf` |
 | `/watermark` | `file`, `angle`, `watermark` (texto) | PDF `*_watermark.pdf` |
+| `/converter/pdf-to-markdown` | `file`, `pageSeparators` (def. `false`), `removePageNumbers` (def. `true`), `ocr` (opcional), `lang` (opcional) | Markdown `*.md` |
 
 `angle` es el enum `Angles`: `DEGREE_45`, `DEGREE_90`, `DEGREE_180`, `DEGREE_270`, `DEGREE_360`.
 
@@ -90,10 +91,35 @@ curl -X POST http://localhost:9097/api/pdf/extract/text/pages \
 curl -X POST http://localhost:9097/api/pdf/remove \
   -F "file=@protegido.pdf" -F "password=$(printf 'miClave' | base64)" -OJ
 
+# PDF a Markdown con OCR forzado en español e inglés
+curl -X POST http://localhost:9097/api/pdf/converter/pdf-to-markdown \n  -F "file=@escaneado.pdf" -F "ocr=ALWAYS" -F "lang=spa+eng" -OJ
+
 # Combinar varios PDF
 curl -X POST http://localhost:9097/api/pdf/merge/document \
   -F "files=@a.pdf" -F "files=@b.pdf" -OJ
 ```
+
+### PDF a Markdown y OCR
+
+`/converter/pdf-to-markdown` extrae el texto digital de cada página, detecta títulos, listas y párrafos, y devuelve Markdown (`text/markdown`). Además de `Content-Disposition`, responde con:
+
+- `X-Page-Count`: total de páginas del PDF.
+- `X-Ocr-Pages`: páginas (base 1, separadas por coma) procesadas con OCR.
+
+`ocr` es el enum `OcrMode`: `AUTO` (OCR solo en páginas sin texto digital suficiente), `ALWAYS` (todas las páginas) o `NEVER` (solo texto digital). Si se omite, se usa `ocr.default-mode`. `lang` son los idiomas de Tesseract (p. ej. `spa+eng`); si se omite, `ocr.language`.
+
+Configuración en `application.properties`:
+
+| Propiedad | Por defecto | Descripción |
+|---|---|---|
+| `ocr.default-mode` | `AUTO` | Modo si la petición no indica otro |
+| `ocr.tessdata-path` | `${TESSDATA_PREFIX:./tessdata}` | Carpeta con los `*.traineddata` |
+| `ocr.language` | `spa+eng` | Idiomas por defecto |
+| `ocr.dpi` | `300` | Resolución a la que se rasteriza cada página |
+| `ocr.min-text-chars` | `20` | En `AUTO`, menos caracteres que esto envía la página a OCR |
+| `ocr.min-confidence` | `30` | Descarta líneas OCR con confianza menor (0–100) |
+
+Requiere Tesseract: la imagen Docker ya lo incluye; en local usa la carpeta `tessdata/` del módulo o define `TESSDATA_PREFIX`.
 
 Formato de respuesta JSON:
 
@@ -184,15 +210,16 @@ src/main/java/com/juniverse/pdf/
 ├── SbjPdfApplication.java
 ├── config/SwaggerConfig.java       # metadatos OpenAPI
 ├── controller/PdfController.java   # endpoints REST
-├── dto/                            # FilesDTO, ResponseDTO<T>
+├── dto/                            # FilesDTO, ResponseDTO<T>, ConversionOptionsDTO, ConversionResultDTO, TextLineDTO, OcrPropertiesDTO
 ├── service/                        # un servicio por capacidad (interfaz + implementación con PDFBox):
 │   ├── PdfEditService              #   rotar, extraer páginas, unir, dividir, marca de agua
 │   ├── PdfTextService              #   extraer texto
 │   ├── PdfConversionService        #   PDF ↔ imágenes
 │   ├── PdfSecurityService          #   quitar contraseña
 │   ├── PdfOptimizeService          #   comprimir
+│   ├── PdfToMarkdownConverter      #   PDF → Markdown (MarkdownRenderer + OcrEngine con Tesseract)
 │   └── ZipService(+Impl)           #   empaquetar varios archivos
-└── tools/                          # Angles (enum), FileTools
+└── tools/                          # Angles (enum), OcrMode (enum), FileTools
 ```
 
 ## Pruebas
@@ -201,7 +228,7 @@ src/main/java/com/juniverse/pdf/
 mvn test
 ```
 
-`SbjPdfApplicationTests` comprueba que el contexto de Spring arranca y `PdfServicesTest` prueba cada servicio con PDF generados en memoria (texto, rotación, extracción, unión, división, conversión a imagen, compresión, contraseña y marca de agua).
+`SbjPdfApplicationTests` comprueba que el contexto de Spring arranca, `PdfControllerTest` prueba el endpoint `pdf-to-markdown` con MockMvc y `PdfServicesTest` prueba cada servicio con PDF generados en memoria (texto, rotación, extracción, unión, división, conversión a imagen, compresión, contraseña y marca de agua).
 
 ## Notas
 

@@ -2,6 +2,7 @@ package com.juniverse.pdf.service;
 
 import java.io.IOException;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.stereotype.Service;
@@ -18,12 +19,11 @@ public class PdfTextServiceImpl implements PdfTextService {
     public String extractText(MultipartFile inputPdfPath) {
         String text = "";
         try (
-                PDDocument document = PDDocument.load(inputPdfPath.getInputStream())) {
+                PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
             PDFTextStripper pdfStripper = new PDFTextStripper();
             // Extraer el texto del PDF
             text = pdfStripper.getText(document);
             log.debug("Text: {}", text);
-            document.close();
         } catch (IOException ex) {
             log.error("Error: ", ex);
         }
@@ -34,17 +34,15 @@ public class PdfTextServiceImpl implements PdfTextService {
     @Override
     public String extractText(MultipartFile inputPdfPath, int startPage, int endPage) {
         String text = "";
-        try (PDDocument document = PDDocument.load(inputPdfPath.getInputStream())) {
+        try (PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
             int totalPages = document.getNumberOfPages();
             if (startPage < 1 || endPage > totalPages || startPage > endPage) {
-                document.close();
-                throw new IllegalArgumentException("Rango de páginas no válido.");
+                throw new IllegalArgumentException("Invalid page range.");
             }
             PDFTextStripper pdfStripper = new PDFTextStripper();
             pdfStripper.setStartPage(startPage);
             pdfStripper.setEndPage(endPage);
             text = pdfStripper.getText(document);
-            document.close();
         } catch (IOException ex) {
             log.error("Error: ", ex);
         }

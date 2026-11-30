@@ -5,7 +5,7 @@ Aplicación web para **convertir, editar y organizar archivos PDF** desde el nav
 | Módulo | Descripción | Tecnología | Puerto |
 |---|---|---|---|
 | [`react-pdf`](./react-pdf/README.md) | Interfaz web (catálogo de herramientas, modales, tema claro/oscuro) | React 19 · Vite · Tailwind CSS 4 | `3003` (Docker) / `5173` (dev) |
-| [`sbj-pdf`](./sbj-pdf/README.md) | API REST que procesa los PDF | Java 21 · Spring Boot 4 · Apache PDFBox | `9097` |
+| [`sbj-pdf`](./sbj-pdf/README.md) | API REST que procesa los PDF | Java 21 · Spring Boot 4 · Apache PDFBox · Tesseract (OCR) | `9097` |
 
 ## Capturas de pantalla
 
@@ -37,6 +37,7 @@ Aplicación web para **convertir, editar y organizar archivos PDF** desde el nav
 | Organizar | Rotar PDF (todo o por rango) | `POST /api/pdf/rotate` · `/rotate/pages` |
 | Convertir | Imagen a PDF | `POST /api/pdf/converter/image-to-pdf` |
 | Convertir | PDF a imágenes (ZIP, DPI configurable) | `POST /api/pdf/converter/pdf-to-image` |
+| Convertir | PDF a Markdown (con OCR para PDF escaneados) | `POST /api/pdf/converter/pdf-to-markdown` |
 | Editar | Extraer texto (todo o por rango) | `POST /api/pdf/extract/text` · `/extract/text/pages` |
 | Editar | Marca de agua | `POST /api/pdf/watermark` |
 | Seguridad | Quitar contraseña | `POST /api/pdf/remove` |
@@ -57,6 +58,7 @@ flowchart LR
 
     FE -->|"HTTP multipart/form-data<br/>(axios) /api/pdf/*"| BE
     BE --> PDFBOX[(Apache PDFBox)]
+    BE --> OCR[(Tesseract OCR)]
     BE -.->|documentación| SW[Swagger UI<br/>/api/swagger-ui/index.html]
 ```
 
@@ -69,7 +71,7 @@ flowchart TB
             N["node:26.13.0-alpine<br/>serve -s dist"]
         end
         subgraph C2["Contenedor pdf-studio-backend"]
-            J["amazoncorretto:21-al2023<br/>app.jar (run.sh)"]
+            J["eclipse-temurin:21-jre-noble<br/>+ Tesseract (spa, eng)<br/>app.jar (run.sh)"]
         end
     end
     B([Navegador]) -- "localhost:3003" --> N
@@ -87,6 +89,7 @@ classDiagram
         -PdfSecurityService pdfSecurityService
         -PdfOptimizeService pdfOptimizeService
         -ZipService zipService
+        -PdfToMarkdownConverter pdfToMarkdownConverter
         +extractText(file) ResponseEntity
         +extractText(file, start, end) ResponseEntity
         +rotate(file, angle, response)
@@ -99,6 +102,7 @@ classDiagram
         +removePwd(file, password, response)
         +converterPdfToImage(file, dpi, response)
         +watermark(file, angle, text, response)
+        +converterPdfToMarkdown(file, pageSeparators, removePageNumbers, ocr, lang) ResponseEntity
     }
     class PdfEditService {
         <<interface>>
@@ -124,6 +128,18 @@ classDiagram
     class PdfOptimizeService {
         <<interface>>
         +compress(file, out)
+    }
+    class PdfToMarkdownConverter {
+        <<interface>>
+        +convert(file, options) ResponseDTO~ConversionResultDTO~
+    }
+    class MarkdownRenderer {
+        <<interface>>
+        +render(lines, options) String
+    }
+    class OcrEngine {
+        <<interface>>
+        +recognize(image, page, language, dpi) List~TextLineDTO~
     }
     class ZipService {
         <<interface>>
@@ -158,6 +174,12 @@ classDiagram
     PdfController --> PdfSecurityService
     PdfController --> PdfOptimizeService
     PdfController --> ZipService
+    PdfController --> PdfToMarkdownConverter
+    PdfToMarkdownConverterImpl ..|> PdfToMarkdownConverter
+    PdfToMarkdownConverterImpl --> MarkdownRenderer
+    PdfToMarkdownConverterImpl --> OcrEngine
+    MarkdownRendererImpl ..|> MarkdownRenderer
+    OcrEngineImpl ..|> OcrEngine
     PdfController ..> Angles
     PdfController ..> FileTools
     PdfController ..> ResponseDTO
@@ -259,6 +281,7 @@ flowchart LR
     U --- D[Rotar PDF]
     U --- E[Imagen a PDF]
     U --- F[PDF a imágenes]
+    U --- F2[PDF a Markdown]
     U --- G[Extraer texto]
     U --- H[Marca de agua]
     U --- I[Quitar contraseña]
@@ -316,6 +339,7 @@ pdf_converter/
 
 ## Notas
 
+- **PDF a Markdown** usa el texto digital del PDF y aplica **OCR (Tesseract)** a las páginas escaneadas. Modos: `AUTO` (solo páginas sin texto suficiente), `ALWAYS` y `NEVER`. La imagen Docker del backend incluye Tesseract con los idiomas español e inglés; para ejecutar sin Docker necesitas Tesseract instalado y `TESSDATA_PREFIX` apuntando a los `tessdata` (el repo incluye `sbj-pdf/tessdata`).
 - El tamaño máximo de subida es de **100 MB** por archivo y por petición (`application.properties`).
 - La contraseña de *Quitar contraseña* viaja en **Base64** (codificación, no cifrado); usa HTTPS si lo expones fuera de localhost.
 - La URL de la API se define en build con `VITE_API_BASE_URL` (por defecto `http://localhost:9097/api/pdf`). Para cambiarla: `VITE_API_BASE_URL=https://mi-host/api/pdf docker compose up -d --build`. Debe ser accesible desde el navegador, no el hostname interno de Docker.

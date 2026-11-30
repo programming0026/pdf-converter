@@ -11,7 +11,7 @@ function buildInitialValues(tool) {
   tool.fields.forEach((field) => {
     if (field.type === "file") values[field.name] = null;
     else if (field.type === "files") values[field.name] = [];
-    else if (field.type === "toggle") values[field.name] = false;
+    else if (field.type === "toggle") values[field.name] = field.default ?? false;
     else values[field.name] = field.default ?? "";
   });
   return values;

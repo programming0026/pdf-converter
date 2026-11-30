@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import javax.imageio.ImageIO;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPageTree;
@@ -24,7 +25,7 @@ public class PdfOptimizeServiceImpl implements PdfOptimizeService {
     @Override
     public void compress(MultipartFile inputFile, OutputStream outputFile) {
         // Cargar el archivo PDF
-        try (PDDocument document = PDDocument.load(inputFile.getInputStream())) {
+        try (PDDocument document = Loader.loadPDF(inputFile.getBytes())) {
 
             PDPageTree pages = document.getDocumentCatalog().getPages();
 

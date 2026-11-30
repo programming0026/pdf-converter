@@ -6,6 +6,13 @@ export const ANGLE_OPTIONS = [
   { value: "DEGREE_360", label: "360°" },
 ];
 
+export const OCR_OPTIONS = [
+  { value: "", label: "Predeterminado del servidor" },
+  { value: "AUTO", label: "Automático (solo páginas escaneadas)" },
+  { value: "ALWAYS", label: "Siempre (todas las páginas)" },
+  { value: "NEVER", label: "Nunca (solo texto digital)" },
+];
+
 export const CATEGORIES = [
   { id: "organizar", label: "Organizar", color: "brand" },
   { id: "convertir", label: "Convertir", color: "accent" },
@@ -122,6 +129,33 @@ export const TOOLS = [
     ],
     responseType: "blob",
     run: (api, values, onProgress) => api.pdfToImage({ file: values.file, dpi: values.dpi }, onProgress),
+  },
+  {
+    id: "pdfToMarkdown",
+    title: "PDF a Markdown",
+    description: "Convierte el PDF en Markdown, con OCR para documentos escaneados.",
+    category: "convertir",
+    icon: "FileCode",
+    accept: "application/pdf",
+    fields: [
+      { name: "file", type: "file", label: "Archivo PDF", required: true },
+      { name: "pageSeparators", type: "toggle", label: "Separar páginas con ---" },
+      { name: "removePageNumbers", type: "toggle", label: "Eliminar números de página", default: true },
+      { name: "ocr", type: "select", label: "Modo OCR", options: OCR_OPTIONS, default: "" },
+      { name: "lang", type: "text", label: "Idiomas OCR (opcional)", placeholder: "spa+eng" },
+    ],
+    responseType: "blob",
+    run: (api, values, onProgress) =>
+      api.pdfToMarkdown(
+        {
+          file: values.file,
+          pageSeparators: values.pageSeparators,
+          removePageNumbers: values.removePageNumbers,
+          ocr: values.ocr,
+          lang: values.lang,
+        },
+        onProgress
+      ),
   },
   {
     id: "extractText",

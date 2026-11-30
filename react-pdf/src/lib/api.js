@@ -18,6 +18,15 @@ function toBase64(value) {
 
 function filenameFromDisposition(disposition, fallback) {
   if (!disposition) return fallback;
+  // RFC 5987 form (filename*=UTF-8''name.md), emitted by the Markdown endpoint
+  const encoded = /filename\*=(?:UTF-8|utf-8)''([^;]+)/.exec(disposition);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch {
+      return encoded[1];
+    }
+  }
   const match = /filename="?([^";]+)"?/i.exec(disposition);
   return match ? match[1] : fallback;
 }
@@ -158,6 +167,22 @@ export const pdfApi = {
     formData.append("dpi", dpi);
     return request({
       path: "/converter/pdf-to-image",
+      formData,
+      responseType: "blob",
+      onProgress,
+    });
+  },
+
+  pdfToMarkdown: ({ file, pageSeparators, removePageNumbers, ocr, lang }, onProgress) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("pageSeparators", pageSeparators);
+    formData.append("removePageNumbers", removePageNumbers);
+    // Omitted when empty so the server falls back to its configured defaults
+    if (ocr) formData.append("ocr", ocr);
+    if (lang && lang.trim()) formData.append("lang", lang.trim());
+    return request({
+      path: "/converter/pdf-to-markdown",
       formData,
       responseType: "blob",
       onProgress,

@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.List;
 import javax.imageio.ImageIO;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -36,14 +37,13 @@ public class PdfConversionServiceImpl implements PdfConversionService {
             // Crear una nueva página PDF
             BufferedImage image = ImageIO.read(inputPdfPath.getInputStream());
             if (image == null) {
-                throw new IllegalArgumentException("La imagen no es valida");
+                throw new IllegalArgumentException("The image is not valid");
             }
 
             // Obtener el ancho de la imagen
             int width = image.getWidth();
             int height = image.getHeight();
             PDRectangle rectA4;
-            log.debug("W: " + width + "- H: " + height);
 
             if (width > height) {
                 rectA4 = new PDRectangle(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth());
@@ -85,7 +85,7 @@ public class PdfConversionServiceImpl implements PdfConversionService {
             }
             // Guardar el documento PDF
             document.save(outputPdfPath);
-            document.close();
+
         } catch (IOException ex) {
             log.error("Error: ", ex);
         }
@@ -95,7 +95,7 @@ public class PdfConversionServiceImpl implements PdfConversionService {
     public List<FilesDTO> pdfToImage(MultipartFile inputFile, int dpi) throws IOException {
         List<FilesDTO> pdfs = new ArrayList<>();
         String extension = "jpg";
-        try (PDDocument document = PDDocument.load(inputFile.getInputStream())) {
+        try (PDDocument document = Loader.loadPDF(inputFile.getBytes())) {
             PDFRenderer pdfRenderer = new PDFRenderer(document);
             for (int page = 0; page < document.getNumberOfPages(); ++page) {
                 ByteArrayOutputStream output = new ByteArrayOutputStream();

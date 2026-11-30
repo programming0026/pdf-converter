@@ -14,7 +14,7 @@ Interfaz web de [PDF Studio](../README.md). Muestra un catálogo de herramientas
 
 ## Funcionalidades
 
-- Catálogo de 10 herramientas con **búsqueda** y **filtro por categoría** (Organizar, Convertir, Editar, Seguridad, Optimizar).
+- Catálogo de 11 herramientas con **búsqueda** y **filtro por categoría** (Organizar, Convertir, Editar, Seguridad, Optimizar).
 - Modal dinámico generado a partir de la definición de cada herramienta (campos `file`, `files`, `number`, `select`, `toggle`, `password`, `text`).
 - Validación de campos, barra de progreso de subida y manejo de errores del backend.
 - Vista de resultado con descarga (PDF, ZIP) o texto extraído.

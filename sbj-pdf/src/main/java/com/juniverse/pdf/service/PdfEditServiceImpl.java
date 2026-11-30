@@ -10,11 +10,15 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.fdf.FDFDocument;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
 import org.apache.pdfbox.util.Matrix;
 import org.springframework.stereotype.Service;
@@ -31,7 +35,7 @@ public class PdfEditServiceImpl implements PdfEditService {
     public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle, int startPage, int endPage) {
         try (
                 // Cargar el archivo PDF original
-                PDDocument document = PDDocument.load(inputPdfPath.getInputStream())) {
+                PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
             // Rotar todas las páginas
             for (int i = 0; i < document.getNumberOfPages(); i++) {
                 PDPage page = document.getPage(i);
@@ -48,8 +52,6 @@ public class PdfEditServiceImpl implements PdfEditService {
                 }
             }   // Guardar el documento con las páginas rotadas
             document.save(outputPdfPath);
-            // Cerrar el documento
-            document.close();
         } catch (IOException ex) {
             log.error("Error: ", ex);
         }
@@ -61,7 +63,7 @@ public class PdfEditServiceImpl implements PdfEditService {
         // Rotar todas las páginas
         try (
                 // Cargar el archivo PDF original
-                PDDocument document = PDDocument.load(inputPdfPath.getInputStream())) {
+                PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
             // Rotar todas las páginas
             for (PDPage page : document.getPages()) {
                 // Obtener la rotación actual
@@ -71,8 +73,7 @@ public class PdfEditServiceImpl implements PdfEditService {
             }   // Guardar el documento con las páginas rotadas
             document.save(outputPdfPath);
 
-            document.close();
-        } catch (IOException ex) {
+		} catch (IOException ex) {
             log.error("Error: ", ex);
         }
     }
@@ -82,14 +83,13 @@ public class PdfEditServiceImpl implements PdfEditService {
     public void extractPages(MultipartFile inputPdfPath, OutputStream outputPdfPath, int startPage, int endPage) {
         PDDocument newDocument;
         // Crear un nuevo documento donde se almacenarán las páginas extraídas
-        try (PDDocument originalDocument = PDDocument.load(inputPdfPath.getInputStream())) {
+        try (PDDocument originalDocument = Loader.loadPDF(inputPdfPath.getBytes())) {
             // Crear un nuevo documento donde se almacenarán las páginas extraídas
             newDocument = new PDDocument();
             // Verificar que el rango esté dentro del número total de páginas
             int totalPages = originalDocument.getNumberOfPages();
             if (startPage < 1 || endPage > totalPages || startPage > endPage) {
-                originalDocument.close();
-                throw new IllegalArgumentException("Rango de páginas no válido.");
+                throw new IllegalArgumentException("Invalid page range.");
             }
             // Extraer las páginas del rango especificado
             for (int i = startPage - 1; i < endPage; i++) {
@@ -113,14 +113,14 @@ public class PdfEditServiceImpl implements PdfEditService {
 
             // Añadir cada archivo PDF a la lista de fuentes
             for (MultipartFile pdfFile : pdfFiles) {
-                pdfMerger.addSource(pdfFile.getInputStream());
+                pdfMerger.addSource(new RandomAccessReadBuffer(pdfFile.getInputStream()));
             }
 
             // Establecer la ruta del archivo de salida
             pdfMerger.setDestinationStream(outputPdfPath);
 
             // Fusionar los PDFs
-            pdfMerger.mergeDocuments(null);
+            pdfMerger.mergeDocuments(org.apache.pdfbox.io.IOUtils.createMemoryOnlyStreamCache());
         } catch (IOException ex) {
             log.error("Error: ", ex);
         }
@@ -132,7 +132,7 @@ public class PdfEditServiceImpl implements PdfEditService {
         // Cargar el archivo PDF original
 
         // Obtener el tamaño total del archivo PDF en bytes
-        try (PDDocument document = PDDocument.load(inputPdfPath.getInputStream())) {
+        try (PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
             // Obtener el tamaño total del archivo PDF en bytes
             long totalFileSize = inputPdfPath.getSize();
             log.debug("Tamaño total del archivo PDF: " + totalFileSize + " bytes");
@@ -196,7 +196,7 @@ public class PdfEditServiceImpl implements PdfEditService {
 
     @Override
     public void watermark(MultipartFile inputFile, OutputStream output, String watermarkText, int rotationAngle) throws IOException {
-        try (PDDocument document = PDDocument.load(inputFile.getInputStream())) {
+        try (PDDocument document = Loader.loadPDF(inputFile.getBytes())) {
 
             for (PDPage page : document.getPages()) {
                 // Configurar transparencia de la marca de agua
@@ -209,7 +209,7 @@ public class PdfEditServiceImpl implements PdfEditService {
 
                     // Ajustar la fuente y tamaño del texto
                     contentStream.beginText();
-                    contentStream.setFont(PDType1Font.HELVETICA_BOLD, 50);
+                    contentStream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD), 50);
                     // Color gris claro
                     contentStream.setNonStrokingColor(Color.LIGHT_GRAY);
                     // Rotar y posicionar  

@@ -3,6 +3,7 @@ package com.juniverse.pdf.service;
 import java.io.IOException;
 import java.io.OutputStream;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,7 +17,7 @@ public class PdfSecurityServiceImpl implements PdfSecurityService {
 
     @Override
     public void removePassword(MultipartFile inputFile, OutputStream outputFile, String password) {
-        try (PDDocument document = PDDocument.load(inputFile.getInputStream(), password)) {
+        try (PDDocument document = Loader.loadPDF(inputFile.getBytes(), password)) {
             // Verificar si el documento está cifrado
             if (document.isEncrypted()) {
                 // Desencriptar el documento

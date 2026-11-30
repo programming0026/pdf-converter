@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.juniverse.pdf.dto.FilesDTO;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
@@ -14,7 +13,9 @@ import javax.imageio.ImageIO;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,7 @@ class PdfServicesTest {
     private final PdfSecurityService security = new PdfSecurityServiceImpl();
     private final PdfOptimizeService optimize = new PdfOptimizeServiceImpl();
 
-    /** Crea un PDF con una línea de texto «Pagina N» en cada página. */
+    /** Creates a PDF with a text line "Page N" on each page. */
     private static byte[] pdf(int pages) throws IOException {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             for (int i = 1; i <= pages; i++) {
@@ -37,9 +38,9 @@ class PdfServicesTest {
                 doc.addPage(page);
                 try (PDPageContentStream content = new PDPageContentStream(doc, page)) {
                     content.beginText();
-                    content.setFont(PDType1Font.HELVETICA, 12);
+                    content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
                     content.newLineAtOffset(50, 700);
-                    content.showText("Pagina " + i);
+                    content.showText("Page " + i);
                     content.endText();
                 }
             }
@@ -53,21 +54,21 @@ class PdfServicesTest {
     }
 
     private static PDDocument open(ByteArrayOutputStream out) throws IOException {
-        return PDDocument.load(new ByteArrayInputStream(out.toByteArray()));
+        return Loader.loadPDF(out.toByteArray());
     }
 
     @Test
-    void extraeElTextoDeTodoElDocumentoYDeUnRango() throws IOException {
+    void extractsTextFromWholeDocumentAndFromRange() throws IOException {
         MockMultipartFile input = file(pdf(3));
         String all = text.extractText(input);
-        assertTrue(all.contains("Pagina 1") && all.contains("Pagina 3"));
+        assertTrue(all.contains("Page 1") && all.contains("Page 3"));
         String range = text.extractText(input, 2, 2);
-        assertTrue(range.contains("Pagina 2"));
-        assertTrue(!range.contains("Pagina 1"));
+        assertTrue(range.contains("Page 2"));
+        assertTrue(!range.contains("Page 1"));
     }
 
     @Test
-    void unRangoDeTextoInvalidoLanzaIllegalArgumentException() throws IOException {
+    void invalidTextRangeThrowsIllegalArgumentException() throws IOException {
         MockMultipartFile input = file(pdf(2));
         assertThrows(IllegalArgumentException.class, () -> text.extractText(input, 0, 1));
         assertThrows(IllegalArgumentException.class, () -> text.extractText(input, 2, 5));
@@ -75,7 +76,7 @@ class PdfServicesTest {
     }
 
     @Test
-    void rotaTodasLasPaginas() throws IOException {
+    void rotatesAllPages() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         edit.rotate(file(pdf(2)), out, 90);
         try (PDDocument doc = open(out)) {
@@ -85,7 +86,7 @@ class PdfServicesTest {
     }
 
     @Test
-    void rotaSoloElRangoIndicado() throws IOException {
+    void rotatesOnlyGivenRange() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         edit.rotate(file(pdf(3)), out, 180, 2, 2);
         try (PDDocument doc = open(out)) {
@@ -96,7 +97,7 @@ class PdfServicesTest {
     }
 
     @Test
-    void extraeUnRangoDePaginas() throws IOException {
+    void extractsPageRange() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         edit.extractPages(file(pdf(4)), out, 2, 3);
         try (PDDocument doc = open(out)) {
@@ -105,7 +106,7 @@ class PdfServicesTest {
     }
 
     @Test
-    void unePdfEnUnSoloDocumento() throws IOException {
+    void mergesPdfsIntoSingleDocument() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         MockMultipartFile[] files = {file(pdf(2)), file(pdf(3))};
         edit.merge(files, out);
@@ -115,21 +116,21 @@ class PdfServicesTest {
     }
 
     @Test
-    void divideElPdfEnVariosDocumentos() throws IOException {
+    void splitsPdfIntoSeveralDocuments() throws IOException {
         byte[] bytes = pdf(6);
         List<FilesDTO> parts = edit.split(file(bytes), bytes.length / 3 + 1);
-        assertTrue(parts.size() > 1, "debe haber más de un documento");
+        assertTrue(parts.size() > 1, "there must be more than one document");
         assertTrue(parts.stream().allMatch(p -> p.getFileName() != null && !p.getFile().isEmpty()));
     }
 
     @Test
-    void conviertePaginasEnImagenes() throws IOException {
+    void convertsPagesToImages() throws IOException {
         List<FilesDTO> images = conversion.pdfToImage(file(pdf(2)), 72);
         assertEquals(2, images.size());
     }
 
     @Test
-    void convierteUnaImagenEnPdf() throws IOException {
+    void convertsImageToPdf() throws IOException {
         BufferedImage image = new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB);
         ByteArrayOutputStream png = new ByteArrayOutputStream();
         ImageIO.write(image, "png", png);
@@ -141,7 +142,7 @@ class PdfServicesTest {
     }
 
     @Test
-    void comprimeSinPerderPaginas() throws IOException {
+    void compressesWithoutLosingPages() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         optimize.compress(file(pdf(3)), out);
         try (PDDocument doc = open(out)) {
@@ -150,25 +151,25 @@ class PdfServicesTest {
     }
 
     @Test
-    void quitaLaContrasenaDeUnPdfCifrado() throws IOException {
+    void removesPasswordFromEncryptedPdf() throws IOException {
         ByteArrayOutputStream encrypted = new ByteArrayOutputStream();
-        try (PDDocument doc = PDDocument.load(pdf(2))) {
-            StandardProtectionPolicy policy = new StandardProtectionPolicy("owner", "secreto", new AccessPermission());
+        try (PDDocument doc = Loader.loadPDF(pdf(2))) {
+            StandardProtectionPolicy policy = new StandardProtectionPolicy("owner", "secret", new AccessPermission());
             policy.setEncryptionKeyLength(128);
             doc.protect(policy);
             doc.save(encrypted);
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        security.removePassword(file(encrypted.toByteArray()), out, "secreto");
-        try (PDDocument doc = open(out)) { // se abre sin contraseña
+        security.removePassword(file(encrypted.toByteArray()), out, "secret");
+        try (PDDocument doc = open(out)) {
             assertEquals(2, doc.getNumberOfPages());
         }
     }
 
     @Test
-    void ponMarcaDeAguaEnElDocumento() throws IOException {
+    void addsWatermarkToDocument() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        edit.watermark(file(pdf(1)), out, "BORRADOR", 45);
+        edit.watermark(file(pdf(1)), out, "DRAFT", 45);
         try (PDDocument doc = open(out)) {
             assertEquals(1, doc.getNumberOfPages());
         }

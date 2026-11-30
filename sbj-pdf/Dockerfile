@@ -6,8 +6,10 @@ RUN --mount=type=bind,source=pom.xml,target=pom.xml,readonly \
     mvn dependency:go-offline && \
     mvn clean package -Dmaven.test.skip=true
 
-FROM amazoncorretto:21.0.11-al2023
+FROM eclipse-temurin:21-jre-noble
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng libtesseract-dev curl tzdata     && rm -rf /var/lib/apt/lists/*
 ENV TZ=America/Mexico_City
+ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 COPY --from=build /app/target/*.jar /workspace/app.jar
 COPY --chmod=0755 ./run.sh /run.sh
