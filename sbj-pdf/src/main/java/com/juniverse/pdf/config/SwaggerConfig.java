@@ -20,7 +20,7 @@ public class SwaggerConfig {
      */
     @Bean
     OpenAPI openAPI() {
-        return new OpenAPI().info(new Info().title("Pdf").version("1.0.1")
+        return new OpenAPI().info(new Info().title("Pdf").version("1.0.2")
                 .description("Application for PDF files").contact(getContact()));
     }
 
