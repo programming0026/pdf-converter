@@ -8,5 +8,9 @@ public final class Constants {
   private Constants() {
   }
 
+  /** MDC key that holds the trace identifier of the current request. */
   public static final String TRACE_TX = "TRACE_TX";
+
+  /** Header used to receive and return the trace identifier. */
+  public static final String TRACE_HEADER = "X-Trace-Id";
 }

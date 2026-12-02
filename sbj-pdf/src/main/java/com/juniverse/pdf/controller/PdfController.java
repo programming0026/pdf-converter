@@ -50,7 +50,7 @@ import org.springframework.web.multipart.MultipartFile;
  *
  * @author Java Universe
  */
-@CrossOrigin(exposedHeaders = "Content-Disposition")
+@CrossOrigin(exposedHeaders = {"Content-Disposition", "X-Trace-Id"})
 @RestController
 @RequestMapping("/pdf")
 @Slf4j

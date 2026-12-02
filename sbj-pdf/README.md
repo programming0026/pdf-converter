@@ -108,7 +108,7 @@ Los errores los construye `GlobalExceptionHandler` con un `ProblemDetail` (JSON)
 }
 ```
 
-`errors` (parámetro → mensaje) solo aparece en errores de validación. `trace` es el identificador de traza del request, si existe. El frontend [`react-pdf`](../react-pdf/README.md) muestra `message`, la lista de `errors` y `trace`.
+`errors` (parámetro → mensaje) solo aparece en errores de validación. `trace` es el identificador de traza del request (ver más abajo). El frontend [`react-pdf`](../react-pdf/README.md) muestra `message`, la lista de `errors` y `trace`.
 
 ### Ejemplos
 
@@ -133,6 +133,10 @@ curl -X POST http://localhost:9097/api/pdf/converter/pdf-to-markdown \
 curl -X POST http://localhost:9097/api/pdf/merge/document \
   -F "files=@a.pdf" -F "files=@b.pdf" -OJ
 ```
+
+### Traza de cada request
+
+`TraceFilter` (paquete `filters`) es un filtro de servlet que se ejecuta el primero de la cadena: guarda un identificador en el MDC de SLF4J bajo la clave `TRACE_TX` y lo devuelve en la cabecera `X-Trace-Id`. Si el cliente envía esa cabecera (`[A-Za-z0-9._-]`, hasta 64 caracteres) se reutiliza para correlacionar logs; si falta o no es válida, se genera un UUID. Se elimina del MDC al terminar el request (también si falla), de modo que cubre incluso errores previos al controlador, como un archivo que supera el límite de subida. Cada línea de log lo muestra (`logging.pattern.level` en `application.properties`) y el campo `trace` de los errores lleva el mismo valor.
 
 ### PDF a Markdown y OCR
 
@@ -247,6 +251,7 @@ src/main/java/com/juniverse/pdf/
 ├── controller/PdfController.java   # endpoints REST + validaciones con anotaciones
 ├── dto/                            # FilesDTO, ResponseDTO<T>, ConversionOptionsDTO, ConversionResultDTO, TextLineDTO, OcrPropertiesDTO
 ├── exception/                      # ServiceException, GlobalExceptionHandler (ProblemDetail)
+├── filters/                        # TraceFilter (MDC TRACE_TX / cabecera X-Trace-Id)
 ├── service/                        # un servicio por capacidad (interfaz + implementación con PDFBox):
 │   ├── PdfEditService              #   rotar, extraer páginas, unir, dividir, marca de agua
 │   ├── PdfTextService              #   extraer texto
