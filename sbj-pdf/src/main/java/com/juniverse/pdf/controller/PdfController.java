@@ -28,7 +28,6 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -93,8 +92,8 @@ public class PdfController {
      */
     @PostMapping(path = "/extract/text/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ResponseDTO<String>> extractText(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start must be at least 1") Integer startPage,
-            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end must be at least 1") Integer endPage) {
+            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start debe ser al menos 1") Integer startPage,
+            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end debe ser al menos 1") Integer endPage) {
         ValidatorUtil.validatePdf(file);
         log.info("Type-ExtractText: {}", file.getContentType());
         ResponseDTO<String> response = new ResponseDTO<>();
@@ -135,8 +134,8 @@ public class PdfController {
     @PostMapping(path = "/rotate/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void rotate(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "angle") Angles angle,
-            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start must be at least 1") Integer startPage,
-            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end must be at least 1") Integer endPage,
+            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start debe ser al menos 1") Integer startPage,
+            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end debe ser al menos 1") Integer endPage,
             HttpServletResponse response) throws IOException {
         ValidatorUtil.validatePdf(file);
         log.info("Type-Rotate: {}", file.getContentType());
@@ -155,8 +154,8 @@ public class PdfController {
      */
     @PostMapping(path = "/extract/document/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void extractDocument(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start must be at least 1") Integer startPage,
-            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end must be at least 1") Integer endPage,
+            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start debe ser al menos 1") Integer startPage,
+            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end debe ser al menos 1") Integer endPage,
             HttpServletResponse response) throws IOException {
         ValidatorUtil.validatePdf(file);
         log.info("Type-ExtractDocument: {}", file.getContentType());
@@ -193,7 +192,7 @@ public class PdfController {
     @PostMapping(path = "/merge/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void merge(
             @Parameter(in = ParameterIn.DEFAULT, schema = @Schema(implementation = MultipartFilesRequest.class))
-            @RequestPart(name = "files", required = false) @NotNull(message = "files are required") @Size(min = 2, message = "at least two files are required to merge") MultipartFile[] files,
+            @RequestPart(name = "files", required = false) @NotNull(message = "los archivos son obligatorios") @Size(min = 2, message = "se necesitan al menos dos archivos para combinar") MultipartFile[] files,
             HttpServletResponse response) throws IOException {
         for (MultipartFile pdf : files) {
             ValidatorUtil.validatePdf(pdf);
@@ -213,7 +212,7 @@ public class PdfController {
      */
     @PostMapping(path = "/split/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE})
     public void split(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "sizePerDocument", defaultValue = "1048576") @Min(value = 1, message = "sizePerDocument must be at least 1 byte") Integer size,
+            @RequestParam(name = "sizePerDocument", defaultValue = "1048576") @Min(value = 1, message = "sizePerDocument debe ser al menos 1 byte") Integer size,
             HttpServletResponse response) throws IOException {
         ValidatorUtil.validatePdf(file);
         log.info("Type-split: {}", file.getContentType());
@@ -247,19 +246,21 @@ public class PdfController {
      * Removes the password of a PDF and streams the unprotected copy.
      *
      * @param file the protected PDF
+     * @param password the current password, encoded in Base64
      * @param response the HTTP response the PDF is written to
      * @throws IOException if the response stream cannot be written
      */
     @PostMapping(path = "/remove", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void removePwd(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "password") @NotBlank(message = "password must not be blank") String password,
+            @RequestParam(name = "password") @NotBlank(message = "la contraseña no puede estar vacía") String password,
             HttpServletResponse response) throws IOException {
         ValidatorUtil.validatePdf(file);
+        String plainPassword = ValidatorUtil.decodeBase64(password);
         log.info("Type-remove: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rm_pwd.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
-        pdfSecurityService.removePassword(file, response.getOutputStream(), new String(Base64.getDecoder().decode(password)));
+        pdfSecurityService.removePassword(file, response.getOutputStream(), plainPassword);
     }
 
     /**
@@ -271,7 +272,7 @@ public class PdfController {
      */
     @PostMapping(path = "/converter/pdf-to-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE})
     public void converterPdfToImage(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "dpi", defaultValue = "300") @Min(value = 72, message = "dpi must be at least 72") @Max(value = 600, message = "dpi must be at most 600") Integer dpi,
+            @RequestParam(name = "dpi", defaultValue = "300") @Min(value = 72, message = "dpi debe ser al menos 72") @Max(value = 600, message = "dpi debe ser como máximo 600") Integer dpi,
             HttpServletResponse response) throws IOException {
         ValidatorUtil.validatePdf(file);
         log.info("Type: {}", file.getContentType());
@@ -293,7 +294,7 @@ public class PdfController {
     @PostMapping(path = "/watermark", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void watermark(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "angle") Angles angle,
-            @RequestParam(name = "watermark", defaultValue = "") @NotBlank(message = "watermark text must not be blank") String watermarkText,
+            @RequestParam(name = "watermark", defaultValue = "") @NotBlank(message = "el texto de la marca de agua no puede estar vacío") String watermarkText,
             HttpServletResponse response) throws IOException {
         ValidatorUtil.validatePdf(file);
         log.info("Type-watermark: {}", file.getContentType());

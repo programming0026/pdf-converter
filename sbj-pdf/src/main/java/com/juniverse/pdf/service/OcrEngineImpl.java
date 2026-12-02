@@ -47,7 +47,7 @@ public class OcrEngineImpl implements OcrEngine{
 			rawLines = createTesseract(language, dpi).getWords(pageImage, TessPageIteratorLevel.RIL_TEXTLINE);
 		} catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
 			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
-					"Could not load libtesseract. Install tesseract-ocr on the system", e);
+					"No se pudo cargar libtesseract. Instala tesseract-ocr en el sistema", e);
 		}
 
 		List<Word> lines = rawLines.stream()
@@ -105,8 +105,8 @@ public class OcrEngineImpl implements OcrEngine{
 	 private String resolve(String configuredPath) {
 		Path dir = Path.of(configuredPath).toAbsolutePath().normalize();
 		if (!Files.isDirectory(dir)) {
-			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "The tessdata folder does not exist: " + dir
-					+ ". Set TESSDATA_PREFIX or run from the project root",
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "La carpeta tessdata no existe: " + dir
+					+ ". Define TESSDATA_PREFIX o ejecuta desde la raíz del proyecto",
 					new NoSuchFileException(dir.toString()));
 		}
 		return dir.toString();

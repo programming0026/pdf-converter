@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { X, Loader2, Download, Copy, RotateCcw, CheckCircle2, Eye } from "lucide-react";
 import Icon from "./Icon";
 import FileDrop from "./FileDrop";
-import { pdfApi, downloadBlob, extractErrorMessage } from "../lib/api";
+import { pdfApi, downloadBlob, parseApiError } from "../lib/api";
 import { formatBytes } from "../lib/format";
 
 function buildInitialValues(tool) {
@@ -17,11 +17,32 @@ function buildInitialValues(tool) {
   return values;
 }
 
+/** Shows the message of the API error and, when present, the problem of each invalid parameter. */
+function ErrorMessage({ error, fields }) {
+  const labelOf = (name) => fields.find((f) => f.name === name)?.label;
+  return (
+    <div role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
+      <p>{error.message}</p>
+      {error.errors.length > 0 && (
+        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+          {error.errors.map(({ field, message }) => {
+            const label = labelOf(field);
+            // Parameter-specific messages already start with the parameter name
+            const text = label && !message.toLowerCase().startsWith(field.toLowerCase()) ? `${label}: ${message}` : message;
+            return <li key={field}>{text}</li>;
+          })}
+        </ul>
+      )}
+      {error.trace && <p className="mt-1 text-xs opacity-70">Código de seguimiento: {error.trace}</p>}
+    </div>
+  );
+}
+
 export default function ToolModal({ tool, onClose }) {
   const [values, setValues] = useState(() => buildInitialValues(tool));
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
   const [progress, setProgress] = useState(0);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
   const previewUrlRef = useRef(null);
 
@@ -52,7 +73,7 @@ export default function ToolModal({ tool, onClose }) {
     if (!isValid || status === "loading") return;
     setStatus("loading");
     setProgress(0);
-    setError("");
+    setError(null);
     try {
       const data = await tool.run(pdfApi, values, setProgress);
       if (tool.responseType === "json") {
@@ -65,10 +86,10 @@ export default function ToolModal({ tool, onClose }) {
       setStatus("success");
       toast.success("¡Listo! Tu archivo se procesó correctamente.");
     } catch (err) {
-      const message = await extractErrorMessage(err);
-      setError(message);
+      const parsed = await parseApiError(err);
+      setError(parsed);
       setStatus("error");
-      toast.error(message);
+      toast.error(parsed.message);
     }
   };
 
@@ -80,7 +101,7 @@ export default function ToolModal({ tool, onClose }) {
     setValues(buildInitialValues(tool));
     setStatus("idle");
     setProgress(0);
-    setError("");
+    setError(null);
     setResult(null);
   };
 
@@ -116,11 +137,7 @@ export default function ToolModal({ tool, onClose }) {
                 <FieldRenderer key={field.name} field={field} values={values} set={set} />
               ))}
 
-              {status === "error" && (
-                <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
-                  {error}
-                </p>
-              )}
+              {status === "error" && error && <ErrorMessage error={error} fields={tool.fields} />}
 
               {status === "loading" && (
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">

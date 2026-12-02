@@ -16,7 +16,7 @@ Interfaz web de [PDF Studio](../README.md). Muestra un catálogo de herramientas
 
 - Catálogo de 11 herramientas con **búsqueda** y **filtro por categoría** (Organizar, Convertir, Editar, Seguridad, Optimizar).
 - Modal dinámico generado a partir de la definición de cada herramienta (campos `file`, `files`, `number`, `select`, `toggle`, `password`, `text`).
-- Validación de campos, barra de progreso de subida y manejo de errores del backend.
+- Validación de campos, barra de progreso de subida y lectura de los errores del backend (mensaje, error por parámetro y código de seguimiento; ver [Manejo de errores](#manejo-de-errores)).
 - Vista de resultado con descarga (PDF, ZIP) o texto extraído.
 - **Tema claro/oscuro** persistido en `localStorage` (respeta `prefers-color-scheme`).
 - Diseño responsive.
@@ -74,7 +74,7 @@ src/
 │   └── Icon.jsx            # mapa nombre → icono lucide
 └── lib/
     ├── tools.js            # definición declarativa de categorías y herramientas
-    ├── api.js              # cliente axios (pdfApi, downloadBlob, errores)
+    ├── api.js              # cliente axios (pdfApi, downloadBlob, parseApiError)
     └── format.js           # utilidades (formatBytes)
 ```
 
@@ -85,6 +85,27 @@ src/
 3. Si usa un icono nuevo, regístralo en `Icon.jsx`.
 
 `ToolModal` renderiza el formulario automáticamente a partir de `fields`.
+
+## Manejo de errores
+
+Cuando la API falla responde con el `ProblemDetail` que construye `GlobalExceptionHandler` de [`sbj-pdf`](../sbj-pdf/README.md):
+
+```json
+{
+  "type": "/api/pdf/split/document",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "La validación falló",
+  "timestamp": "2026-12-02T18:31:26",
+  "trace": "",
+  "message": "La validación falló",
+  "errors": { "sizePerDocument": "sizePerDocument debe ser al menos 1 byte" }
+}
+```
+
+`parseApiError(error)` (en `src/lib/api.js`) lo convierte en `{ status, title, message, errors, trace, timestamp }`, donde `errors` es una lista `{ field, message }`. Como las peticiones que descargan archivos usan `responseType: "blob"`, también lee el cuerpo del error cuando llega como Blob. Si no hay cuerpo usa un mensaje según el caso: sin conexión con el servidor, archivo demasiado grande (`413`) o fallo del servidor (`5xx`). `extractErrorMessage(error)` devuelve solo el mensaje.
+
+`ToolModal` muestra el mensaje general, una lista con el problema de cada parámetro (usando la etiqueta del campo del formulario cuando el nombre coincide) y el código de seguimiento (`trace`); el toast muestra solo el mensaje.
 
 ## Flujo de una petición
 
@@ -101,4 +122,6 @@ sequenceDiagram
     B-->>A: blob (PDF/ZIP) o JSON { content, message }
     A-->>M: { blob, filename, contentType } | data
     M->>M: crea objectURL / muestra texto
+    B--xA: error: ProblemDetail { message, errors, trace }
+    A--xM: parseApiError → mensaje + errores por campo
 ```

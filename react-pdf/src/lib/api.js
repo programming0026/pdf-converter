@@ -214,16 +214,58 @@ export function downloadBlob(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-export async function extractErrorMessage(error) {
-  const data = error?.response?.data;
+/** Reads the body of an error response, which arrives as a Blob when the request asked for a file. */
+async function readErrorBody(data) {
   if (data instanceof Blob) {
+    const text = await data.text();
     try {
-      const text = await data.text();
-      const parsed = JSON.parse(text);
-      return parsed?.message || text || "No se pudo procesar el archivo.";
+      return JSON.parse(text);
     } catch {
-      return "No se pudo procesar el archivo. Verifica el PDF e inténtalo de nuevo.";
+      return text;
     }
   }
-  return data?.message || error?.message || "Ocurrió un error inesperado.";
+  return data;
+}
+
+/**
+ * Turns an axios error into a uniform object.
+ * The API answers with the ProblemDetail built by GlobalExceptionHandler:
+ * { type, title, status, detail, timestamp, trace, message, errors: { parameter: message } }.
+ *
+ * @returns {Promise<{status: number|null, title: string, message: string, errors: {field: string, message: string}[], trace: string, timestamp: string}>}
+ */
+export async function parseApiError(error) {
+  const status = error?.response?.status ?? null;
+  let body = null;
+  try {
+    body = await readErrorBody(error?.response?.data);
+  } catch {
+    body = null;
+  }
+  const problem = body && typeof body === "object" ? body : {};
+  const errors = Object.entries(problem.errors && typeof problem.errors === "object" ? problem.errors : {}).map(
+    ([field, message]) => ({ field, message: String(message) })
+  );
+
+  let message = problem.message || problem.detail || (typeof body === "string" ? body.trim() : "");
+  if (!message) {
+    if (!error?.response) message = "No se pudo conectar con el servidor. Verifica tu conexión e inténtalo de nuevo.";
+    else if (status === 413) message = "El archivo es demasiado grande.";
+    else if (status >= 500) message = "El servidor tuvo un problema. Inténtalo de nuevo más tarde.";
+    else message = "No se pudo procesar el archivo. Verifica el PDF e inténtalo de nuevo.";
+  }
+
+  return {
+    status,
+    title: problem.title || "",
+    message,
+    errors,
+    trace: problem.trace || "",
+    timestamp: problem.timestamp || "",
+  };
+}
+
+/** Shortcut that returns only the message of the error. */
+export async function extractErrorMessage(error) {
+  return (await parseApiError(error)).message;
 }

@@ -7,7 +7,9 @@ API REST en **Spring Boot 4 / Java 21** que procesa archivos PDF con [Apache PDF
 ## Stack
 
 - Java 21, Spring Boot 4.0.1 (`spring-boot-starter-webmvc`)
-- Apache PDFBox 2.0.32 (+ `pdfbox-tools` 3.0.3)
+- Apache PDFBox 3.0.5 (+ `pdfbox-tools` 3.0.5)
+- Tess4J 5.13.0 (OCR con Tesseract)
+- Bean Validation (`spring-boot-starter-validation`) y Actuator (health)
 - springdoc-openapi 2.5.0 (Swagger UI)
 - Lombok
 - Maven
@@ -23,7 +25,7 @@ API REST en **Spring Boot 4 / Java 21** que procesa archivos PDF con [Apache PDF
 ```bash
 mvn spring-boot:run
 # o
-mvn clean package && java -jar target/sbj-pdf-1.0.1.jar
+mvn clean package && java -jar target/sbj-pdf-1.0.2.jar
 ```
 
 ### Docker
@@ -35,13 +37,14 @@ docker run -p 9097:9097 pdf-studio-backend
 
 O con todo el proyecto desde la raíz: `docker compose up -d --build`.
 
-El `Dockerfile` compila con `maven:3.9.7-amazoncorretto-21` y ejecuta el JAR sobre `amazoncorretto:21-al2023` mediante `run.sh` (zona horaria `America/Mexico_City`; se pueden pasar opciones JVM con `JAVA_OPTS`).
+El `Dockerfile` compila con `maven:3.9.7-amazoncorretto-21-al2023` y ejecuta el JAR sobre `eclipse-temurin:21-jre-noble` con Tesseract (`spa` y `eng`) instalado, mediante `run.sh` (zona horaria `America/Mexico_City`; se pueden pasar opciones JVM con `JAVA_OPTS`).
 
 | Recurso | URL |
 |---|---|
 | API | http://localhost:9097/api/pdf |
 | Swagger UI | http://localhost:9097/api/swagger-ui/index.html |
 | OpenAPI JSON | http://localhost:9097/api/v3/api-docs |
+| Health | http://localhost:9097/api/management/health |
 
 ## Configuración (`application.properties`)
 
@@ -72,9 +75,40 @@ Base: `/api/pdf` · Todos son `POST` con `multipart/form-data`.
 | `/compress/document` | `file` | PDF `*_compress.pdf` |
 | `/remove` | `file`, `password` (**Base64**) | PDF `*_rm_pwd.pdf` |
 | `/watermark` | `file`, `angle`, `watermark` (texto) | PDF `*_watermark.pdf` |
-| `/converter/pdf-to-markdown` | `file`, `pageSeparators` (def. `false`), `removePageNumbers` (def. `true`), `ocr` (opcional), `lang` (opcional) | Markdown `*.md` |
+| `/converter/pdf-to-markdown` | `file`, `pageSeparators` (def. `false`), `removePageNumbers` (def. `true`), `ocr` (opcional), `lang` (opcional, repetible) | Markdown `*.md` |
 
 `angle` es el enum `Angles`: `DEGREE_45`, `DEGREE_90`, `DEGREE_180`, `DEGREE_270`, `DEGREE_360`.
+
+### Validaciones y errores
+
+Cada archivo recibido se valida por su **contenido**, no por la extensión ni el `Content-Type`: los endpoints de PDF comprueban la firma `%PDF-` y `image-to-pdf` comprueba que algún lector de imágenes de la JVM reconozca el archivo. Los parámetros se validan con anotaciones de Bean Validation:
+
+| Parámetro | Regla |
+|---|---|
+| `file` / `files` | PDF válido (o imagen en `image-to-pdf`); `files` de `/merge/document` requiere al menos 2 |
+| `start`, `end` | obligatorios, mínimo `1`, y dentro del rango de páginas del documento |
+| `sizePerDocument` | mínimo `1` byte |
+| `dpi` | entre `72` y `600` |
+| `password` | no vacío (en Base64) |
+| `watermark` | no vacío |
+| `lang` | enum `OcrLanguage` (`SPANISH`, `ENGLISH`) |
+
+Los errores los construye `GlobalExceptionHandler` con un `ProblemDetail` (JSON) y mensajes en español. Los errores de validación, los parámetros ausentes y los valores no válidos responden `400`; los fallos internos, `500` con un mensaje genérico.
+
+```json
+{
+  "type": "/api/pdf/split/document",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "La validación falló",
+  "timestamp": "2026-12-02T18:31:26",
+  "trace": "",
+  "message": "La validación falló",
+  "errors": { "sizePerDocument": "sizePerDocument debe ser al menos 1 byte" }
+}
+```
+
+`errors` (parámetro → mensaje) solo aparece en errores de validación. `trace` es el identificador de traza del request, si existe. El frontend [`react-pdf`](../react-pdf/README.md) muestra `message`, la lista de `errors` y `trace`.
 
 ### Ejemplos
 
@@ -92,7 +126,8 @@ curl -X POST http://localhost:9097/api/pdf/remove \
   -F "file=@protegido.pdf" -F "password=$(printf 'miClave' | base64)" -OJ
 
 # PDF a Markdown con OCR forzado en español e inglés
-curl -X POST http://localhost:9097/api/pdf/converter/pdf-to-markdown \n  -F "file=@escaneado.pdf" -F "ocr=ALWAYS" -F "lang=spa+eng" -OJ
+curl -X POST http://localhost:9097/api/pdf/converter/pdf-to-markdown \
+  -F "file=@escaneado.pdf" -F "ocr=ALWAYS" -F "lang=SPANISH" -F "lang=ENGLISH" -OJ
 
 # Combinar varios PDF
 curl -X POST http://localhost:9097/api/pdf/merge/document \
@@ -106,7 +141,7 @@ curl -X POST http://localhost:9097/api/pdf/merge/document \
 - `X-Page-Count`: total de páginas del PDF.
 - `X-Ocr-Pages`: páginas (base 1, separadas por coma) procesadas con OCR.
 
-`ocr` es el enum `OcrMode`: `AUTO` (OCR solo en páginas sin texto digital suficiente), `ALWAYS` (todas las páginas) o `NEVER` (solo texto digital). Si se omite, se usa `ocr.default-mode`. `lang` son los idiomas de Tesseract (p. ej. `spa+eng`); si se omite, `ocr.language`.
+`ocr` es el enum `OcrMode`: `AUTO` (OCR solo en páginas sin texto digital suficiente), `ALWAYS` (todas las páginas) o `NEVER` (solo texto digital). Si se omite, se usa `ocr.default-mode`. `lang` es el enum `OcrLanguage` (`SPANISH`, `ENGLISH`); se repite el parámetro (`lang=SPANISH&lang=ENGLISH`) o se separan con comas para usar varios. Si se omite, se usa `ocr.language` (`spa+eng`).
 
 Configuración en `application.properties`:
 
@@ -209,8 +244,9 @@ sequenceDiagram
 src/main/java/com/juniverse/pdf/
 ├── SbjPdfApplication.java
 ├── config/SwaggerConfig.java       # metadatos OpenAPI
-├── controller/PdfController.java   # endpoints REST
+├── controller/PdfController.java   # endpoints REST + validaciones con anotaciones
 ├── dto/                            # FilesDTO, ResponseDTO<T>, ConversionOptionsDTO, ConversionResultDTO, TextLineDTO, OcrPropertiesDTO
+├── exception/                      # ServiceException, GlobalExceptionHandler (ProblemDetail)
 ├── service/                        # un servicio por capacidad (interfaz + implementación con PDFBox):
 │   ├── PdfEditService              #   rotar, extraer páginas, unir, dividir, marca de agua
 │   ├── PdfTextService              #   extraer texto
@@ -219,7 +255,8 @@ src/main/java/com/juniverse/pdf/
 │   ├── PdfOptimizeService          #   comprimir
 │   ├── PdfToMarkdownConverter      #   PDF → Markdown (MarkdownRenderer + OcrEngine con Tesseract)
 │   └── ZipService(+Impl)           #   empaquetar varios archivos
-└── tools/                          # Angles (enum), OcrMode (enum), FileTools
+├── enums/                          # Angles, OcrMode, OcrLanguage
+└── utils/                          # FileToolsUtil, ValidatorUtil (PDF, imagen, páginas), Constants
 ```
 
 ## Pruebas
@@ -228,11 +265,12 @@ src/main/java/com/juniverse/pdf/
 mvn test
 ```
 
-`SbjPdfApplicationTests` comprueba que el contexto de Spring arranca, `PdfControllerTest` prueba el endpoint `pdf-to-markdown` con MockMvc y `PdfServicesTest` prueba cada servicio con PDF generados en memoria (texto, rotación, extracción, unión, división, conversión a imagen, compresión, contraseña y marca de agua).
+`PdfControllerTest` prueba el endpoint `pdf-to-markdown` con MockMvc y `PdfServicesTest` prueba cada servicio con PDF generados en memoria (texto, rotación, extracción, unión, división, conversión a imagen, compresión, contraseña y marca de agua).
 
 ## Notas
 
-- Las páginas `start`/`end` se pasan tal cual al servicio; consulta `PdfEditServiceImpl` y `PdfTextServiceImpl` para el manejo de rangos fuera de límite.
+- Un rango `start`/`end` fuera del documento o invertido responde `400` ("Rango de páginas no válido").
+- Los mensajes de error van en español (la web está en español); los logs, en inglés.
 - La compresión recomprime las imágenes embebidas como JPEG de menor calidad, por lo que es con pérdida.
 - La conversión PDF → Word (`/converter/word`) está comentada y no se expone.
 - La contraseña de `/remove` va en Base64 (solo codificación); usa HTTPS fuera de entornos locales.

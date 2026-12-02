@@ -67,7 +67,7 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 
 		for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
 			if (Thread.currentThread().isInterrupted()) {
-				throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, String.valueOf(pageNumber));
+				throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "La conversión se interrumpió en la página " + pageNumber);
 			}
 
 			List<TextLineDTO> pageLines = options.ocrMode() == OcrMode.ALWAYS

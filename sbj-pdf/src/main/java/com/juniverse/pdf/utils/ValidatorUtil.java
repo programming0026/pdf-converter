@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Objects;
 
 /**
@@ -37,15 +38,15 @@ public final class ValidatorUtil {
 	 */
 	public static void validatePdf(MultipartFile file) {
 		if (Objects.isNull(file) || file.isEmpty()) {
-			throw new ServiceException(HttpStatus.BAD_REQUEST, "The file is empty or missing");
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "El archivo está vacío o no se recibió");
 		}
 		try (InputStream in = file.getInputStream()) {
 			byte[] header = in.readNBytes(PDF_SIGNATURE_WINDOW);
 			if (indexOf(header, PDF_SIGNATURE) < 0) {
-				throw new ServiceException(HttpStatus.BAD_REQUEST, "The file is not a valid PDF");
+				throw new ServiceException(HttpStatus.BAD_REQUEST, "El archivo no es un PDF válido");
 			}
 		} catch (IOException ex) {
-			throw new ServiceException(HttpStatus.BAD_REQUEST, "The file could not be read", ex);
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "No se pudo leer el archivo", ex);
 		}
 	}
 
@@ -59,15 +60,30 @@ public final class ValidatorUtil {
 	 */
 	public static void validateImageFile(MultipartFile file) {
 		if (Objects.isNull(file) || file.isEmpty()) {
-			throw new ServiceException(HttpStatus.BAD_REQUEST, "The file is empty or missing");
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "El archivo está vacío o no se recibió");
 		}
 		try (InputStream in = file.getInputStream();
 				ImageInputStream imageStream = ImageIO.createImageInputStream(in)) {
 			if (imageStream == null || !ImageIO.getImageReaders(imageStream).hasNext()) {
-				throw new ServiceException(HttpStatus.BAD_REQUEST, "The file is not a valid image");
+				throw new ServiceException(HttpStatus.BAD_REQUEST, "El archivo no es una imagen válida");
 			}
 		} catch (IOException ex) {
-			throw new ServiceException(HttpStatus.BAD_REQUEST, "The file could not be read", ex);
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "No se pudo leer el archivo", ex);
+		}
+	}
+
+	/**
+	 * Decodes a Base64 value sent by the client (for example a password).
+	 *
+	 * @param value the Base64 text
+	 * @return the decoded text, read as UTF-8
+	 * @throws ServiceException if the value is not valid Base64
+	 */
+	public static String decodeBase64(String value) {
+		try {
+			return new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
+		} catch (IllegalArgumentException ex) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "El valor debe estar codificado en Base64", ex);
 		}
 	}
 
@@ -95,7 +111,7 @@ public final class ValidatorUtil {
 	 */
 	public static void validateImage(BufferedImage image) {
 		if (Objects.isNull(image)) {
-			throw new ServiceException(HttpStatus.BAD_REQUEST, "The image is not valid");
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "La imagen no es válida");
 		}
 	}
 
@@ -107,7 +123,7 @@ public final class ValidatorUtil {
 	 */
 	public static void validateDocument(PDDocument document) {
 		if (document.isEncrypted() && !document.getCurrentAccessPermission().canExtractContent()) {
-			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "The PDF does not allow content extraction");
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "El PDF no permite extraer su contenido");
 		}
 	}
 
@@ -121,7 +137,7 @@ public final class ValidatorUtil {
 	 */
 	public static void validatePages(int startPage, int endPage, int totalPages) {
 		if (startPage < 1 || endPage > totalPages || startPage > endPage) {
-			throw new ServiceException(HttpStatus.BAD_REQUEST, "Invalid page range");
+			throw new ServiceException(HttpStatus.BAD_REQUEST, "Rango de páginas no válido");
 		}
 	}
 }

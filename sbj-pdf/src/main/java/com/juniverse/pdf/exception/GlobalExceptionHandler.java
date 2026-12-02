@@ -79,7 +79,7 @@ public class GlobalExceptionHandler {
 		error.setProperty("timestamp", LocalDateTime.now(ZoneOffset.UTC));
 		error.setProperty("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
 		error.setProperty("trace", trace);
-		error.setProperty("message", "An internal server error has occurred");
+		error.setProperty("message", "Ocurrió un error interno del servidor");
 		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
 	}
 	/**
@@ -104,7 +104,7 @@ public class GlobalExceptionHandler {
 					.collect(java.util.stream.Collectors.joining("; "));
 			errors.put(key, message);
 		});
-		return badRequest("Validation failed", errors, request);
+		return badRequest("La validación falló", errors, request);
 	}
 
 	/**
@@ -122,7 +122,7 @@ public class GlobalExceptionHandler {
 		Map<String, String> errors = new LinkedHashMap<>();
 		ex.getConstraintViolations().forEach(violation -> errors.put(
 				violation.getPropertyPath().toString(), violation.getMessage()));
-		return badRequest("Validation failed", errors, request);
+		return badRequest("La validación falló", errors, request);
 	}
 
 	/**
@@ -140,7 +140,7 @@ public class GlobalExceptionHandler {
 		Map<String, String> errors = new LinkedHashMap<>();
 		ex.getBindingResult().getFieldErrors().forEach(error -> errors.put(
 				error.getField(), String.valueOf(error.getDefaultMessage())));
-		return badRequest("Validation failed", errors, request);
+		return badRequest("La validación falló", errors, request);
 	}
 
 	/**
@@ -158,7 +158,7 @@ public class GlobalExceptionHandler {
 		String name = ex instanceof MissingServletRequestParameterException param
 				? param.getParameterName()
 				: ((MissingServletRequestPartException) ex).getRequestPartName();
-		return badRequest("Missing required parameter: " + name, Map.of(name, "is required"), request);
+		return badRequest("Falta el parámetro obligatorio: " + name, Map.of(name, "es obligatorio"), request);
 	}
 
 	/**
@@ -173,8 +173,8 @@ public class GlobalExceptionHandler {
 			MethodArgumentTypeMismatchException ex,
 			HttpServletRequest request) {
 
-		return badRequest("Invalid value for parameter: " + ex.getName(),
-				Map.of(ex.getName(), "invalid value '" + ex.getValue() + "'"), request);
+		return badRequest("Valor no válido para el parámetro: " + ex.getName(),
+				Map.of(ex.getName(), "valor no válido '" + ex.getValue() + "'"), request);
 	}
 
 	/**

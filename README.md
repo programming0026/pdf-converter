@@ -224,6 +224,7 @@ classDiagram
         <<module>>
         +pdfApi
         +downloadBlob()
+        +parseApiError()
         +extractErrorMessage()
     }
     class format_js {
@@ -341,6 +342,7 @@ pdf_converter/
 
 - **PDF a Markdown** usa el texto digital del PDF y aplica **OCR (Tesseract)** a las páginas escaneadas. Modos: `AUTO` (solo páginas sin texto suficiente), `ALWAYS` y `NEVER`. La imagen Docker del backend incluye Tesseract con los idiomas español e inglés; para ejecutar sin Docker necesitas Tesseract instalado y `TESSDATA_PREFIX` apuntando a los `tessdata` (el repo incluye `sbj-pdf/tessdata`).
 - El tamaño máximo de subida es de **100 MB** por archivo y por petición (`application.properties`).
+- Los errores de la API se devuelven como `ProblemDetail` en español (con el detalle por parámetro cuando es una validación) y el frontend los muestra; ver [`sbj-pdf`](./sbj-pdf/README.md#validaciones-y-errores).
 - La contraseña de *Quitar contraseña* viaja en **Base64** (codificación, no cifrado); usa HTTPS si lo expones fuera de localhost.
 - La URL de la API se define en build con `VITE_API_BASE_URL` (por defecto `http://localhost:9097/api/pdf`). Para cambiarla: `VITE_API_BASE_URL=https://mi-host/api/pdf docker compose up -d --build`. Debe ser accesible desde el navegador, no el hostname interno de Docker.
 

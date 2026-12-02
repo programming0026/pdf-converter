@@ -6,6 +6,14 @@ export const ANGLE_OPTIONS = [
   { value: "DEGREE_360", label: "360°" },
 ];
 
+/** Values of the backend OcrLanguage enum; several are sent separated by commas. */
+export const OCR_LANGUAGE_OPTIONS = [
+  { value: "", label: "Predeterminado del servidor" },
+  { value: "SPANISH,ENGLISH", label: "Español + Inglés" },
+  { value: "SPANISH", label: "Español" },
+  { value: "ENGLISH", label: "Inglés" },
+];
+
 export const OCR_OPTIONS = [
   { value: "", label: "Predeterminado del servidor" },
   { value: "AUTO", label: "Automático (solo páginas escaneadas)" },
@@ -142,7 +150,7 @@ export const TOOLS = [
       { name: "pageSeparators", type: "toggle", label: "Separar páginas con ---" },
       { name: "removePageNumbers", type: "toggle", label: "Eliminar números de página", default: true },
       { name: "ocr", type: "select", label: "Modo OCR", options: OCR_OPTIONS, default: "" },
-      { name: "lang", type: "text", label: "Idiomas OCR (opcional)", placeholder: "spa+eng" },
+      { name: "lang", type: "select", label: "Idiomas OCR", options: OCR_LANGUAGE_OPTIONS, default: "" },
     ],
     responseType: "blob",
     run: (api, values, onProgress) =>
