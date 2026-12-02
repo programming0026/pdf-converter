@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * @author Java Universe
+ */
 @Service
 public class MarkdownRendererImpl implements MarkdownRenderer{
 	private static final Pattern BULLET = Pattern.compile("^[•●▪◦‣∙·\\-*–]\\s+(.*)$");
@@ -19,6 +22,13 @@ public class MarkdownRendererImpl implements MarkdownRenderer{
 
 	private static final int MAX_HEADING_LENGTH = 120;
 
+	/**
+	 * Renders text lines as Markdown, detecting headings, lists and paragraphs.
+	 *
+	 * @param lines the text lines, in reading order
+	 * @param options the conversion options
+	 * @return the Markdown document
+	 */
 	@Override
 	public String render(List<TextLineDTO> lines, ConversionOptionsDTO options) {
 		float bodySize = detectBodyFontSize(lines);
@@ -75,7 +85,10 @@ public class MarkdownRendererImpl implements MarkdownRenderer{
 	}
 
 	/**
-	 * El tamaño del cuerpo es la moda de tamaños ponderada por número de caracteres.
+	 * Detects the body font size as the size used by most characters (a character-weighted mode).
+	 *
+	 * @param lines the text lines
+	 * @return the body font size, or 12 if there are no lines
 	 */
 	private static float detectBodyFontSize(List<TextLineDTO> lines) {
 		Map<Integer, Integer> weightBySize = new HashMap<>();
@@ -89,7 +102,13 @@ public class MarkdownRendererImpl implements MarkdownRenderer{
 				.orElse(12f);
 	}
 
-	/** Devuelve 1–4 si la línea parece un título, o 0 si es texto normal. */
+	/**
+	 * Decides whether a line looks like a heading.
+	 *
+	 * @param line the line to check
+	 * @param bodySize the body font size
+	 * @return 1 to 4 if the line looks like a heading, or 0 for normal text
+	 */
 	private static int headingLevel(TextLineDTO line, float bodySize) {
 		String text = line.text();
 		if (text.length() > MAX_HEADING_LENGTH || bodySize <= 0) {
@@ -105,7 +124,12 @@ public class MarkdownRendererImpl implements MarkdownRenderer{
 		return 0;
 	}
 
-	/** Une líneas de un mismo párrafo, reparando palabras cortadas con guion. */
+	/**
+	 * Joins a line to the current paragraph, repairing words split with a hyphen.
+	 *
+	 * @param paragraph the paragraph being built
+	 * @param text the line to append
+	 */
 	private static void appendToParagraph(StringBuilder paragraph, String text) {
 		if (paragraph.isEmpty()) {
 			paragraph.append(text);
@@ -123,6 +147,12 @@ public class MarkdownRendererImpl implements MarkdownRenderer{
 		}
 	}
 
+	/**
+	 * Writes the current paragraph to the Markdown output and clears it.
+	 *
+	 * @param markdown the Markdown output
+	 * @param paragraph the paragraph being built
+	 */
 	private static void flushParagraph(StringBuilder markdown, StringBuilder paragraph) {
 		if (!paragraph.isEmpty()) {
 			if (!markdown.isEmpty() && !markdown.toString().endsWith("\n\n")) {
@@ -133,7 +163,12 @@ public class MarkdownRendererImpl implements MarkdownRenderer{
 		}
 	}
 
-	/** Colapsa más de una línea en blanco seguida y garantiza salto final. */
+	/**
+	 * Collapses consecutive blank lines into one and guarantees a final line break.
+	 *
+	 * @param markdown the Markdown text
+	 * @return the normalized text
+	 */
 	private static String normalizeBlankLines(String markdown) {
 		return markdown.replaceAll("\n{3,}", "\n\n").strip() + "\n";
 	}

@@ -11,5 +11,12 @@ import java.util.List;
  */
 public interface ZipService {
 
+    /**
+     * Writes the files into a ZIP archive.
+     *
+     * @param files the files to include
+     * @param out the stream the ZIP is written to
+     * @throws IOException if the archive cannot be written
+     */
     void zip(List<FilesDTO> files, OutputStream out) throws IOException;
 }

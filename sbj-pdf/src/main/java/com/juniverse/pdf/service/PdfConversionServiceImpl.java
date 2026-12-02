@@ -25,12 +25,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Implementación de {@link PdfConversionService} con Apache PDFBox.
+ * Implementation of {@link PdfConversionService} using Apache PDFBox.
+ *
+ * @author Java Universe
  */
 @Slf4j
 @Service
 public class PdfConversionServiceImpl implements PdfConversionService {
 
+    /**
+     * Creates a one-page PDF containing the image.
+     *
+     * @param inputPdfPath the image to convert
+     * @param outputPdfPath the stream the PDF is written to
+     */
     @Override
     public void imageToPdf(MultipartFile inputPdfPath, OutputStream outputPdfPath) {
         try (
@@ -76,6 +84,14 @@ public class PdfConversionServiceImpl implements PdfConversionService {
         }
     }
 
+    /**
+     * Renders each page of the PDF as an image.
+     *
+     * @param inputFile the PDF to convert
+     * @param dpi the resolution of the images
+     * @return one image file per page
+     * @throws IOException if the PDF cannot be read
+     */
     @Override
     public List<FilesDTO> pdfToImage(MultipartFile inputFile, int dpi) throws IOException {
         List<FilesDTO> pdfs = new ArrayList<>();

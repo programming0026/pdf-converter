@@ -10,6 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * @author Java Universe
+ */
 public class LineCollectingStripper extends PDFTextStripper {
 	@Getter
 	private final List<TextLineDTO> lines = new ArrayList<>();
@@ -18,12 +21,19 @@ public class LineCollectingStripper extends PDFTextStripper {
 	private int charCount;
 	private int boldCount;
 
+	/** Creates a stripper that sorts text by position and ignores duplicated overlapping text. */
 	public LineCollectingStripper() {
 		super();
 		setSortByPosition(true);
 		setSuppressDuplicateOverlappingText(true);
 	}
 
+	/**
+	 * Accumulates the text of the current line and the font statistics (size and boldness) of its characters.
+	 *
+	 * @param text the text fragment
+	 * @param textPositions the position and font data of each character
+	 */
 	@Override
 	protected void writeString(String text, List<TextPosition> textPositions) {
 		currentText.append(text);
@@ -36,16 +46,19 @@ public class LineCollectingStripper extends PDFTextStripper {
 		}
 	}
 
+	/** Appends a space between two words of the current line. */
 	@Override
 	protected void writeWordSeparator() {
 		currentText.append(' ');
 	}
 
+	/** Closes the current line when PDFBox reaches a line break. */
 	@Override
 	protected void writeLineSeparator() {
 		flushLine();
 	}
 
+	/** Closes the current line and marks it as the end of a paragraph. */
 	@Override
 	protected void writeParagraphEnd() {
 		flushLine();
@@ -55,12 +68,13 @@ public class LineCollectingStripper extends PDFTextStripper {
 		}
 	}
 
+	/** Closes the last line of the page. */
 	@Override
 	protected void writePageEnd() {
 		flushLine();
 	}
 
-	/** Cierra la línea actual y la agrega a la lista si tiene contenido. */
+	/** Closes the current line and adds it to the list if it has content. */
 	private void flushLine() {
 		String text = currentText.toString().strip();
 		if (!text.isEmpty() && charCount > 0) {
@@ -74,7 +88,12 @@ public class LineCollectingStripper extends PDFTextStripper {
 		boldCount = 0;
 	}
 
-	/** Heurística: muchas fuentes incluyen "Bold", "Black" o "Heavy" en su nombre. */
+	/**
+	 * Heuristic: many fonts include "Bold", "Black" or "Heavy" in their name.
+	 *
+	 * @param font the font to check
+	 * @return true if the font looks bold
+	 */
 	private static boolean isBoldFont(PDFont font) {
 		if (font == null || font.getName() == null) {
 			return false;

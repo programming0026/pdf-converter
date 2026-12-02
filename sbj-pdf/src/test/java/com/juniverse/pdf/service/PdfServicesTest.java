@@ -21,7 +21,11 @@ import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
-/** Pruebas de los servicios de PDF con documentos generados en memoria. */
+/**
+ * Tests of the PDF services using documents generated in memory.
+ *
+ * @author Java Universe
+ */
 class PdfServicesTest {
 
     private final PdfEditService edit = new PdfEditServiceImpl();

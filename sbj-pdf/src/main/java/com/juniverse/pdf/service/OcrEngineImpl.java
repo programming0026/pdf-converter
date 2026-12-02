@@ -11,24 +11,35 @@ import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.Word;
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * @author Java Universe
+ */
 @Service
 @AllArgsConstructor
 public class OcrEngineImpl implements OcrEngine{
-	/** La caja de una línea es más alta que el cuerpo de la fuente (ascendentes y descendentes). */
+	/** A line box is taller than the font body (ascenders and descenders). */
 	private static final float LINE_BOX_TO_FONT_SIZE = 0.75f;
 
-	/** Un hueco vertical mayor que esta fracción de la altura de línea indica fin de párrafo. */
+	/** A vertical gap larger than this fraction of the line height marks the end of a paragraph. */
 	private static final float PARAGRAPH_GAP_RATIO = 0.8f;
 
 	private final OcrPropertiesDTO properties;
 
+	/**
+	 * Recognizes the text of a page image with Tesseract and groups it into lines.
+	 *
+	 * @param pageImage the page image
+	 * @param pageNumber the page number (1-based)
+	 * @param language the Tesseract languages, for example {@code spa+eng}
+	 * @param dpi the resolution used to rasterize the image
+	 * @return the recognized text lines
+	 */
 	@Override
 	public List<TextLineDTO> recognize(BufferedImage pageImage, int pageNumber, String language, int dpi) {
 		List<Word> rawLines;
@@ -36,7 +47,7 @@ public class OcrEngineImpl implements OcrEngine{
 			rawLines = createTesseract(language, dpi).getWords(pageImage, TessPageIteratorLevel.RIL_TEXTLINE);
 		} catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
 			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
-					"No se pudo cargar libtesseract. Instala tesseract-ocr en el sistema", e);
+					"Could not load libtesseract. Install tesseract-ocr on the system", e);
 		}
 
 		List<Word> lines = rawLines.stream()
@@ -55,6 +66,13 @@ public class OcrEngineImpl implements OcrEngine{
 		return result;
 	}
 
+	/**
+	 * Creates a Tesseract instance configured for the given language and resolution.
+	 *
+	 * @param language the Tesseract languages
+	 * @param dpi the image resolution
+	 * @return the configured instance
+	 */
 	private Tesseract createTesseract(String language, int dpi) {
 		var tesseract = new Tesseract();
 		tesseract.setDatapath(resolve(properties.tessdataPath()));
@@ -65,18 +83,25 @@ public class OcrEngineImpl implements OcrEngine{
 		return tesseract;
 	}
 
-	/** Hay salto de párrafo si el hueco hasta la siguiente línea es grande o la siguiente está más arriba (otra columna). */
+	/**
+	 * Tells whether there is a paragraph break between two lines: the gap to the next line is large or the next line is higher up (another column).
+	 *
+	 * @param current the bounds of the current line
+	 * @param next the bounds of the next line
+	 * @return true if a paragraph break is detected
+	 */
 	private static boolean isParagraphGap(Rectangle current, Rectangle next) {
 		int gap = next.y - (current.y + current.height);
 		return gap < 0 || gap > current.height * PARAGRAPH_GAP_RATIO;
 	}
 
-	/**
-	 * Devuelve la ruta absoluta de tessdata lista para {@code tesseract.setDatapath(...)}.
-	 *
-	 * @param configuredPath carpeta en disco (absoluta o relativa al directorio de trabajo)
-	 * @throws UncheckedIOException si la carpeta no existe
-	 */
+	 /**
+	  * Resolves the absolute tessdata path, ready for {@code tesseract.setDatapath(...)}.
+	  *
+	  * @param configuredPath the folder on disk (absolute or relative to the working directory)
+	  * @return the absolute normalized path
+	  * @throws ServiceException if the folder does not exist
+	  */
 	 private String resolve(String configuredPath) {
 		Path dir = Path.of(configuredPath).toAbsolutePath().normalize();
 		if (!Files.isDirectory(dir)) {

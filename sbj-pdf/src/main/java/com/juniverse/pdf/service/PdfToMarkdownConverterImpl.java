@@ -23,6 +23,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * @author Java Universe
+ */
 @Service
 @AllArgsConstructor
 @Slf4j
@@ -31,7 +34,14 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	private final OcrPropertiesDTO ocrPropertiesDTO;
 	private final MarkdownRenderer markdownRenderer;
 
-	/** Convierte un PDF en memoria (endpoint síncrono). */
+	/**
+	 * Loads the PDF and converts it into Markdown.
+	 *
+	 * @param file the PDF to convert
+	 * @param options the conversion options
+	 * @return the Markdown with the page count and the pages that needed OCR
+	 * @throws IOException if the PDF cannot be read
+	 */
 	@Override
 	public ResponseDTO<ConversionResultDTO> convert(MultipartFile file, ConversionOptionsDTO options) throws IOException {
 		try (PDDocument document = Loader.loadPDF(file.getBytes())){
@@ -39,6 +49,14 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 		}
 	}
 
+	/**
+	 * Converts an already loaded PDF page by page, using OCR when a page has too little digital text.
+	 *
+	 * @param document the loaded PDF
+	 * @param options the conversion options
+	 * @return the Markdown with the page count and the pages that needed OCR
+	 * @throws IOException if a page cannot be read or rendered
+	 */
 	private ResponseDTO<ConversionResultDTO> convert(PDDocument document, ConversionOptionsDTO options) throws IOException {
 		ValidatorUtil.validateDocument(document);
 
@@ -58,7 +76,7 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 
 			boolean ocrApplied = needsOcr(pageLines, options.ocrMode());
 			if (ocrApplied) {
-				log.debug("Aplicando OCR a la página {}/{}", pageNumber, pageCount);
+				log.debug("Applying OCR to page {}/{}", pageNumber, pageCount);
 				pageLines = runOcr(renderer, pageNumber, options.ocrLanguage());
 				ocrPages.add(pageNumber);
 			}
@@ -71,7 +89,14 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 		return response;
 	}
 
-	/** Extrae el texto digital de una sola página con PDFBox. */
+	/**
+	 * Extracts the digital text of a single page with PDFBox.
+	 *
+	 * @param document the loaded PDF
+	 * @param pageNumber the page number (1-based)
+	 * @return the text lines of the page
+	 * @throws IOException if the page cannot be read
+	 */
 	private static List<TextLineDTO> extractDigitalText(PDDocument document, int pageNumber) throws IOException {
 		var stripper = new LineCollectingStripper();
 		stripper.setStartPage(pageNumber);
@@ -80,6 +105,13 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 		return stripper.getLines();
 	}
 
+	/**
+	 * Decides whether a page must be processed with OCR.
+	 *
+	 * @param digitalLines the digital text lines of the page
+	 * @param mode the configured OCR mode
+	 * @return true if OCR must run
+	 */
 	private boolean needsOcr(List<TextLineDTO> digitalLines, OcrMode mode) {
 		return switch (mode) {
 			case NEVER -> false;
@@ -88,6 +120,15 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 		};
 	}
 
+	/**
+	 * Renders a page as an image and recognizes its text with OCR.
+	 *
+	 * @param renderer the PDF renderer
+	 * @param pageNumber the page number (1-based)
+	 * @param language the Tesseract languages
+	 * @return the recognized text lines
+	 * @throws IOException if the page cannot be rendered
+	 */
 	private List<TextLineDTO> runOcr(PDFRenderer renderer, int pageNumber, String language) throws IOException {
 		int dpi = ocrPropertiesDTO.dpi();
 		BufferedImage image = renderer.renderImageWithDPI(pageNumber - 1, (float) dpi, ImageType.GRAY);
@@ -98,6 +139,12 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 		}
 	}
 
+	/**
+	 * Counts the non-blank characters of the lines.
+	 *
+	 * @param lines the text lines
+	 * @return the number of characters
+	 */
 	private static int countChars(List<TextLineDTO> lines) {
 		return lines.stream().mapToInt(line -> line.text().strip().length()).sum();
 	}

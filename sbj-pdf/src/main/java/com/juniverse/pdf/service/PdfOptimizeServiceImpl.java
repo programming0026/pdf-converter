@@ -16,12 +16,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Implementación de {@link PdfOptimizeService} con Apache PDFBox.
+ * Implementation of {@link PdfOptimizeService} using Apache PDFBox.
+ *
+ * @author Java Universe
  */
 @Slf4j
 @Service
 public class PdfOptimizeServiceImpl implements PdfOptimizeService {
 
+    /**
+     * Compresses the PDF.
+     *
+     * @param inputFile the PDF to compress
+     * @param outputFile the stream the compressed PDF is written to
+     */
     @Override
     public void compress(MultipartFile inputFile, OutputStream outputFile) {
         try (PDDocument document = Loader.loadPDF(inputFile.getBytes())) {
@@ -44,7 +52,7 @@ public class PdfOptimizeServiceImpl implements PdfOptimizeService {
                 }
             }
             document.save(outputFile);
-            log.info("PDF comprimido guardado");
+            log.info("Compressed PDF saved");
         } catch (IOException ex) {
             log.error("Error: ", ex);
         }

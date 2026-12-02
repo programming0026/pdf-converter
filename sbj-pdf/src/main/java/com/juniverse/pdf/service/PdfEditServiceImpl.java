@@ -27,12 +27,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Implementación de {@link PdfEditService} con Apache PDFBox.
+ * Implementation of {@link PdfEditService} using Apache PDFBox.
+ *
+ * @author Java Universe
  */
 @Slf4j
 @Service
 public class PdfEditServiceImpl implements PdfEditService {
 
+    /**
+     * Rotates the pages in the given range by adding the angle to their current rotation.
+     *
+     * @param inputPdfPath the source PDF
+     * @param outputPdfPath the stream the result is written to
+     * @param rotationAngle the rotation angle in degrees
+     * @param startPage first page to rotate
+     * @param endPage last page to rotate (inclusive)
+     */
     @Override
     public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle, int startPage, int endPage) {
         try (
@@ -54,6 +65,13 @@ public class PdfEditServiceImpl implements PdfEditService {
     }
 
 
+    /**
+     * Rotates all the pages of the PDF.
+     *
+     * @param inputPdfPath the source PDF
+     * @param outputPdfPath the stream the result is written to
+     * @param rotationAngle the rotation angle in degrees
+     */
     @Override
     public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle) {
         try (
@@ -70,6 +88,14 @@ public class PdfEditServiceImpl implements PdfEditService {
     }
 
 
+    /**
+     * Copies a page range into a new PDF.
+     *
+     * @param inputPdfPath the source PDF
+     * @param outputPdfPath the stream the new PDF is written to
+     * @param startPage first page to extract (1-based)
+     * @param endPage last page to extract (inclusive)
+     */
     @Override
     public void extractPages(MultipartFile inputPdfPath, OutputStream outputPdfPath, int startPage, int endPage) {
         PDDocument newDocument;
@@ -89,6 +115,12 @@ public class PdfEditServiceImpl implements PdfEditService {
     }
 
 
+    /**
+     * Merges several PDFs into one with PDFBox's merger utility.
+     *
+     * @param pdfFiles the PDFs to merge, in order
+     * @param outputPdfPath the stream the merged PDF is written to
+     */
     @Override
     public void merge(MultipartFile[] pdfFiles, OutputStream outputPdfPath) {
         try {
@@ -104,16 +136,23 @@ public class PdfEditServiceImpl implements PdfEditService {
     }
 
 
+    /**
+     * Splits the PDF into documents that do not exceed a size, estimating the number of pages per document from the total file size.
+     *
+     * @param inputPdfPath the PDF to split
+     * @param maxSizePerDocument the maximum size of each document in bytes
+     * @return the resulting documents, or an empty list if the PDF cannot be read
+     */
     @Override
     public List<FilesDTO> split(MultipartFile inputPdfPath, long maxSizePerDocument) {
         try (PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
             long totalFileSize = inputPdfPath.getSize();
-            log.debug("Tamaño total del archivo PDF: {} bytes", totalFileSize);
+            log.debug("Total PDF file size: {} bytes", totalFileSize);
             int totalPages = document.getNumberOfPages();
             int numberOfDocuments = (int) Math.ceil((double) totalFileSize / maxSizePerDocument);
-            log.debug("Número de documentos necesarios: {}", numberOfDocuments);
+            log.debug("Number of documents needed: {}", numberOfDocuments);
             int pagesPerDocument = (int) Math.ceil((double) totalPages / numberOfDocuments);
-            log.debug("Páginas por documento: {}", pagesPerDocument);
+            log.debug("Pages per document: {}", pagesPerDocument);
             return splitPdf(document, pagesPerDocument);
         } catch (IOException ex) {
             log.error("Error: ", ex);
@@ -121,7 +160,14 @@ public class PdfEditServiceImpl implements PdfEditService {
         }
     }
 
-    // Función para dividir el PDF en documentos con un número específico de páginas
+    /**
+     * Splits the PDF into documents with a fixed number of pages.
+     *
+     * @param document the PDF to split
+     * @param pagesPerDocument the maximum number of pages in each document
+     * @return the resulting documents
+     * @throws IOException if a document cannot be written
+     */
     private List<FilesDTO> splitPdf(PDDocument document, int pagesPerDocument) throws IOException {
         int totalPages = document.getNumberOfPages();
         int documentIndex = 1;
@@ -142,7 +188,7 @@ public class PdfEditServiceImpl implements PdfEditService {
             try {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 newDocument.save(out);
-                log.info("Documento creado: {}", outputFileName);
+                log.info("Document created: {}", outputFileName);
                 newDocument.close();
                 byte[] bytes = out.toByteArray();
                 pdfs.add(new FilesDTO(outputFileName, Base64.getEncoder().encodeToString(bytes)));
@@ -157,6 +203,15 @@ public class PdfEditServiceImpl implements PdfEditService {
     }
 
 
+    /**
+     * Writes a text watermark on every page.
+     *
+     * @param inputFile the source PDF
+     * @param output the stream the result is written to
+     * @param watermarkText the text to write
+     * @param rotationAngle the angle of the text in degrees
+     * @throws IOException if the PDF cannot be read or written
+     */
     @Override
     public void watermark(MultipartFile inputFile, OutputStream output, String watermarkText, int rotationAngle) throws IOException {
         try (PDDocument document = Loader.loadPDF(inputFile.getBytes())) {
@@ -179,7 +234,7 @@ public class PdfEditServiceImpl implements PdfEditService {
             }
 
             document.save(output);
-            log.info("Marca de agua añadida correctamente.");
+            log.info("Watermark added successfully.");
         }
     }
 

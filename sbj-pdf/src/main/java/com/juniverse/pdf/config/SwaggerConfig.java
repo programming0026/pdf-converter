@@ -14,20 +14,20 @@ import io.swagger.v3.oas.models.info.Info;
 public class SwaggerConfig {
 
     /**
-     * Configuración de OpenAPI.
+     * Builds the OpenAPI configuration.
      *
-     * @return configuración de OpenAPI
+     * @return the OpenAPI configuration
      */
     @Bean
     OpenAPI openAPI() {
         return new OpenAPI().info(new Info().title("Pdf").version("1.0.1")
-                .description("Aplicacion para archivos pdf").contact(getContact()));
+                .description("Application for PDF files").contact(getContact()));
     }
 
     /**
-     * Obtiene los datos de contacto.
+     * Builds the contact data shown in the API documentation.
      *
-     * @return datos de contacto
+     * @return the contact data
      */
     private Contact getContact() {
         return new Contact().name("Java Universe")

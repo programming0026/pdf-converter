@@ -59,9 +59,15 @@ public class PdfController {
     private final ZipService zipService;
     private final PdfToMarkdownConverter pdfToMarkdownService;
 
+    /**
+     * Extracts the text of the whole PDF.
+     *
+     * @param file the PDF to read
+     * @return the extracted text wrapped in a response
+     */
     @PostMapping(path = "/extract/text", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ResponseDTO<String>> extractText(@RequestParam(name = "file") MultipartFile file) {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-ExtractText: {}", file.getContentType());
         ResponseDTO<String> response = new ResponseDTO<>();
         String text = pdfTextService.extractText(file);
         response.setContent(text);
@@ -69,11 +75,19 @@ public class PdfController {
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
+    /**
+     * Extracts the text of a page range of the PDF.
+     *
+     * @param file the PDF to read
+     * @param startPage first page to read (1-based)
+     * @param endPage last page to read (inclusive)
+     * @return the extracted text wrapped in a response
+     */
     @PostMapping(path = "/extract/text/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ResponseDTO<String>> extractText(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "start") Integer startPage,
             @RequestParam(name = "end") Integer endPage) {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-ExtractText: {}", file.getContentType());
         ResponseDTO<String> response = new ResponseDTO<>();
         String text = pdfTextService.extractText(file, startPage, endPage);
         response.setContent(text);
@@ -81,52 +95,88 @@ public class PdfController {
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
+    /**
+     * Rotates every page of the PDF and streams the result.
+     *
+     * @param file the PDF to rotate
+     * @param angle the rotation angle
+     * @param response the HTTP response the new PDF is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/rotate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void rotate(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "angle") Angles angle,
             HttpServletResponse response) throws IOException {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-Rotate: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rotate.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfEditService.rotate(file, response.getOutputStream(), angle.getDegree());
     }
 
+    /**
+     * Rotates a page range of the PDF and streams the result.
+     *
+     * @param file the PDF to rotate
+     * @param angle the rotation angle
+     * @param response the HTTP response the new PDF is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/rotate/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void rotate(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "angle") Angles angle,
             @RequestParam(name = "start") Integer startPage,
             @RequestParam(name = "end") Integer endPage,
             HttpServletResponse response) throws IOException {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-Rotate: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rotate.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfEditService.rotate(file, response.getOutputStream(), angle.getDegree(), startPage, endPage);
     }
 
+    /**
+     * Extracts a page range into a new PDF and streams it.
+     *
+     * @param file the source PDF
+     * @param response the HTTP response the new PDF is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/extract/document/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void extractDocument(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "start") Integer startPage,
             @RequestParam(name = "end") Integer endPage,
             HttpServletResponse response) throws IOException {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-ExtractDocument: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_extract.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfEditService.extractPages(file, response.getOutputStream(), startPage, endPage);
     }
 
+    /**
+     * Converts an image into a PDF and streams it.
+     *
+     * @param file the image to convert
+     * @param response the HTTP response the PDF is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/converter/image-to-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void converterImageToPdf(@RequestParam(name = "file") MultipartFile file,
             HttpServletResponse response) throws IOException {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-converterImageToPdf: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_converter.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfConversionService.imageToPdf(file, response.getOutputStream());
     }
 
+    /**
+     * Merges several PDF files into one and streams the result.
+     *
+     * @param response the HTTP response the merged PDF is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/merge/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void merge(
             @Parameter(in = ParameterIn.DEFAULT, schema = @Schema(implementation = MultipartFilesRequest.class))
@@ -138,11 +188,18 @@ public class PdfController {
         pdfEditService.merge(files, response.getOutputStream());
     }
 
+    /**
+     * Splits a PDF into documents that do not exceed a maximum size and streams them as a ZIP.
+     *
+     * @param file the PDF to split
+     * @param response the HTTP response the ZIP is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/split/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE})
     public void split(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "sizePerDocument", defaultValue = "1048576") Integer size,
             HttpServletResponse response) throws IOException {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-split: {}", file.getContentType());
         List<FilesDTO> pdfs = pdfEditService.split(file, size);
 
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_split.zip");
@@ -151,27 +208,48 @@ public class PdfController {
         zipService.zip(pdfs, response.getOutputStream());
     }
 
+    /**
+     * Compresses a PDF and streams the result.
+     *
+     * @param file the PDF to compress
+     * @param response the HTTP response the compressed PDF is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/compress/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void compress(@RequestParam(name = "file") MultipartFile file,
             HttpServletResponse response) throws IOException {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-compress: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_compress.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfOptimizeService.compress(file, response.getOutputStream());
     }
 
+    /**
+     * Removes the password of a PDF and streams the unprotected copy.
+     *
+     * @param file the protected PDF
+     * @param response the HTTP response the PDF is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/remove", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void removePwd(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "password") String password,
             HttpServletResponse response) throws IOException {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-remove: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rm_pwd.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfSecurityService.removePassword(file, response.getOutputStream(), new String(Base64.getDecoder().decode(password)));
     }
 
+    /**
+     * Converts every PDF page into an image and streams them as a ZIP.
+     *
+     * @param file the PDF to convert
+     * @param response the HTTP response the ZIP is written to
+     * @throws IOException if the PDF cannot be read or the response cannot be written
+     */
     @PostMapping(path = "/converter/pdf-to-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE})
     public void converterPdfToImage(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "dpi", defaultValue = "300") Integer dpi,
@@ -185,28 +263,46 @@ public class PdfController {
     }
     
     
+    /**
+     * Writes a text watermark on every page and streams the result.
+     *
+     * @param file the PDF to mark
+     * @param response the HTTP response the PDF is written to
+     * @throws IOException if the response stream cannot be written
+     */
     @PostMapping(path = "/watermark", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void watermark(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "angle") Angles angle,
             @RequestParam(name = "watermark", defaultValue = "") String watermarkText,
             HttpServletResponse response) throws IOException {
-        log.info("Type: {}", file.getContentType());
+        log.info("Type-watermark: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_watermark.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfEditService.watermark(file, response.getOutputStream(), watermarkText, angle.getDegree());
     }
 
+    /**
+     * Converts a PDF into Markdown, using OCR for pages without digital text.
+     *
+     * @param file the PDF to convert
+     * @param pageSeparators whether to insert {@code ---} between pages
+     * @param removePageNumbers whether to drop standalone page numbers
+     * @param ocr the OCR mode, or {@code null} to use the server default
+     * @param lang the Tesseract languages, or {@code null} to use the server default
+     * @return the Markdown file with page count and OCR pages in the headers
+     * @throws IOException if the PDF cannot be read
+     */
     @PostMapping(value = "/converter/pdf-to-markdown", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = "text/markdown")
     public ResponseEntity<String> converterPdfToMarkdown(
-            @Parameter(description = "PDF a convertir") @RequestPart("file") MultipartFile file,
-            @Parameter(description = "Insertar --- entre páginas")
+            @Parameter(description = "PDF to convert") @RequestPart("file") MultipartFile file,
+            @Parameter(description = "Insert --- between pages")
             @RequestParam(defaultValue = "false") boolean pageSeparators,
-            @Parameter(description = "Eliminar números de página sueltos")
+            @Parameter(description = "Remove standalone page numbers")
             @RequestParam(defaultValue = "true") boolean removePageNumbers,
-            @Parameter(description = "Modo de OCR; si se omite, el configurado en el servidor")
+            @Parameter(description = "OCR mode; if omitted, the one configured on the server")
             @RequestParam(required = false) OcrMode ocr,
-            @Parameter(description = "Idiomas de Tesseract", example = "spa+eng")
+            @Parameter(description = "Tesseract languages", example = "spa+eng")
             @RequestParam(required = false) String lang) throws IOException {
 
         var options = new ConversionOptionsDTO(pageSeparators, removePageNumbers, ocr, lang);

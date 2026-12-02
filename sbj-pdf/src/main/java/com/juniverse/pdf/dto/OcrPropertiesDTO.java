@@ -5,14 +5,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Configuración del OCR (prefijo {@code ocr} en application.yaml).
+ * OCR configuration (prefix {@code ocr} in application.yaml).
  *
- * @param defaultMode   modo por defecto si la petición no indica otro
- * @param tessdataPath  carpeta que contiene los archivos {@code *.traineddata}
- * @param language      idiomas de Tesseract, p. ej. {@code spa+eng}
- * @param dpi           resolución a la que se rasteriza cada página (300 es el punto óptimo)
- * @param minTextChars  en modo AUTO, una página con menos caracteres que esto se manda a OCR
- * @param minConfidence descarta líneas OCR con confianza menor (0–100)
+ * @param defaultMode   default mode when the request does not specify one
+ * @param tessdataPath  folder that contains the {@code *.traineddata} files
+ * @param language      Tesseract languages, for example {@code spa+eng}
+ * @param dpi           resolution at which each page is rasterized (300 is the sweet spot)
+ * @param minTextChars  in AUTO mode, a page with fewer characters than this is sent to OCR
+ * @param minConfidence drops OCR lines with a lower confidence (0–100)
+ *
+ * @author Java Universe
  */
 @ConfigurationProperties("ocr")
 public record OcrPropertiesDTO(

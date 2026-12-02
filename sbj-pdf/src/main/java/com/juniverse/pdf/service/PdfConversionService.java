@@ -6,12 +6,28 @@ import java.io.OutputStream;
 import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Conversión entre PDF e imágenes. */
+/**
+ * Conversion between PDF and images.
+ *
+ * @author Java Universe
+ */
 public interface PdfConversionService {
 
-    /** Convierte una imagen en un PDF. */
+    /**
+     * Converts an image into a PDF.
+     *
+     * @param inputPdfPath the image to convert
+     * @param outputPdfPath the stream the PDF is written to
+     */
     void imageToPdf(MultipartFile inputPdfPath, OutputStream outputPdfPath);
 
-    /** Convierte cada página del PDF en una imagen. */
+    /**
+     * Converts each page of the PDF into an image.
+     *
+     * @param inputFile the PDF to convert
+     * @param dpi the resolution of the images
+     * @return one image file per page
+     * @throws IOException if the PDF cannot be read
+     */
     List<FilesDTO> pdfToImage(MultipartFile inputFile, int dpi) throws IOException;
 }

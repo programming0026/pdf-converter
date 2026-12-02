@@ -5,6 +5,9 @@ import lombok.ToString;
 import org.springframework.http.HttpStatus;
 import java.io.Serial;
 
+/**
+ * @author Java Universe
+ */
 @Getter
 @ToString
 public class ServiceException extends RuntimeException{

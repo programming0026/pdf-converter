@@ -11,12 +11,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Implementación de {@link PdfTextService} con Apache PDFBox.
+ * Implementation of {@link PdfTextService} using Apache PDFBox.
+ *
+ * @author Java Universe
  */
 @Slf4j
 @Service
 public class PdfTextServiceImpl implements PdfTextService {
 
+    /**
+     * Extracts the text of the whole PDF with PDFBox.
+     *
+     * @param inputPdfPath the PDF to read
+     * @return the extracted text
+     */
     @Override
     public String extractText(MultipartFile inputPdfPath) {
         String text = "";
@@ -31,6 +39,14 @@ public class PdfTextServiceImpl implements PdfTextService {
     }
 
 
+    /**
+     * Extracts the text of a page range with PDFBox.
+     *
+     * @param inputPdfPath the PDF to read
+     * @param startPage first page to read (1-based)
+     * @param endPage last page to read (inclusive)
+     * @return the extracted text
+     */
     @Override
     public String extractText(MultipartFile inputPdfPath, int startPage, int endPage) {
         String text = "";

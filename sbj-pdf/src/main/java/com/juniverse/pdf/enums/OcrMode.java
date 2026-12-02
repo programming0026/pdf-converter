@@ -1,12 +1,14 @@
 package com.juniverse.pdf.enums;
 /**
- * Cuándo aplicar OCR a una página.
+ * When to apply OCR to a page.
+ *
+ * @author Java Universe
  */
 public enum OcrMode {
-	/** Solo en páginas sin texto digital suficiente (PDF escaneado o mixto). */
+	/** Only on pages without enough digital text (scanned or mixed PDF). */
 	AUTO,
-	/** En todas las páginas, ignorando el texto digital. */
+	/** On every page, ignoring the digital text. */
 	ALWAYS,
-	/** Nunca: solo extracción de texto con PDFBox. */
+	/** Never: only text extraction with PDFBox. */
 	NEVER
 }

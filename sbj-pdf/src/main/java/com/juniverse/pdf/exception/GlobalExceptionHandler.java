@@ -15,11 +15,21 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 
+/**
+ * @author Java Universe
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
 
+	/**
+	 * Translates a {@link ServiceException} into a problem-detail response with its own status.
+	 *
+	 * @param ex the exception thrown by a service
+	 * @param request the current HTTP request
+	 * @return the error response
+	 */
 	@ExceptionHandler(ServiceException.class)
 	public ResponseEntity<ProblemDetail> handleServiceException(
 			ServiceException ex,
@@ -39,6 +49,13 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(ex.getStatusCode()).body(error);
 	}
 
+	/**
+	 * Translates any unexpected exception into a generic 500 problem-detail response.
+	 *
+	 * @param ex the unexpected exception
+	 * @param request the current HTTP request
+	 * @return the error response
+	 */
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity<ProblemDetail> handleException(
 			Exception ex,
@@ -58,9 +75,9 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
 	}
 	/**
-	 * Get trace.
+	 * Gets the trace identifier of the current request.
 	 *
-	 * @return The string
+	 * @return the trace id from the logging context, or an empty string if none
 	 */
 	private String getTrace() {
 		return Optional.ofNullable(MDC.get(Constants.TRACE_TX))

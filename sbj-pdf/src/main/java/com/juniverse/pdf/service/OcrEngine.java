@@ -5,12 +5,18 @@ import com.juniverse.pdf.dto.TextLineDTO;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
+/**
+ * @author Java Universe
+ */
 public interface OcrEngine {
 	/**
-	 * @param pageImage  imagen de la página
-	 * @param pageNumber número de página (base 1)
-	 * @param language   idiomas de Tesseract, p. ej. {@code spa+eng}
-	 * @param dpi        resolución con la que se rasterizó la imagen
+	 * Recognizes the text of a page image.
+	 *
+	 * @param pageImage the page image
+	 * @param pageNumber the page number (1-based)
+	 * @param language the Tesseract languages, for example {@code spa+eng}
+	 * @param dpi the resolution used to rasterize the image
+	 * @return the recognized text lines
 	 */
 	List<TextLineDTO> recognize(BufferedImage pageImage, int pageNumber, String language, int dpi);
 }

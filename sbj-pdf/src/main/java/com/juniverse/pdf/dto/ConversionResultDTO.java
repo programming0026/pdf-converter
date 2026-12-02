@@ -3,11 +3,13 @@ package com.juniverse.pdf.dto;
 import java.util.List;
 
 /**
- * Resultado de una conversión.
+ * Result of a conversion.
  *
- * @param markdown     contenido Markdown generado
- * @param pageCount    total de páginas del PDF
- * @param ocrPages     páginas (base 1) que se procesaron con OCR
+ * @param markdown     generated Markdown content
+ * @param pageCount    total number of pages in the PDF
+ * @param ocrPages     pages (1-based) that were processed with OCR
+ *
+ * @author Java Universe
  */
 public record ConversionResultDTO(String markdown, int pageCount, List<Integer> ocrPages) {
 }

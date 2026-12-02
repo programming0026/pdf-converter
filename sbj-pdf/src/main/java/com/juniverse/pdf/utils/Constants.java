@@ -1,6 +1,10 @@
 package com.juniverse.pdf.utils;
 
+/**
+ * @author Java Universe
+ */
 public final class Constants {
+  /** Utility class; it must not be instantiated. */
   private Constants() {
   }
 
