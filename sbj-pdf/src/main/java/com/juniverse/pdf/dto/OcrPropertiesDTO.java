@@ -1,6 +1,6 @@
 package com.juniverse.pdf.dto;
 
-import com.juniverse.pdf.tools.OcrMode;
+import com.juniverse.pdf.enums.OcrMode;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 

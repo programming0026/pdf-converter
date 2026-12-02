@@ -1,6 +1,6 @@
 package com.juniverse.pdf.dto;
 
-import com.juniverse.pdf.tools.OcrMode;
+import com.juniverse.pdf.enums.OcrMode;
 
 /**
  * Opciones de conversión.

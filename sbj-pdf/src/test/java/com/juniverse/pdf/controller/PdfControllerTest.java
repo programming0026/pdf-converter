@@ -10,7 +10,7 @@ import com.juniverse.pdf.service.PdfSecurityService;
 import com.juniverse.pdf.service.PdfTextService;
 import com.juniverse.pdf.service.PdfToMarkdownConverter;
 import com.juniverse.pdf.service.ZipService;
-import com.juniverse.pdf.tools.OcrMode;
+import com.juniverse.pdf.enums.OcrMode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;

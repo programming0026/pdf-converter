@@ -18,13 +18,9 @@ public class PdfSecurityServiceImpl implements PdfSecurityService {
     @Override
     public void removePassword(MultipartFile inputFile, OutputStream outputFile, String password) {
         try (PDDocument document = Loader.loadPDF(inputFile.getBytes(), password)) {
-            // Verificar si el documento está cifrado
             if (document.isEncrypted()) {
-                // Desencriptar el documento
                 document.setAllSecurityToBeRemoved(true);
             }
-
-            // Guardar el documento sin la contraseña
             document.save(outputFile);
             log.info("PDF guardado sin contraseña");
         } catch (IOException ex) {

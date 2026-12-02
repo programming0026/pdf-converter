@@ -2,7 +2,9 @@ package com.juniverse.pdf.service;
 
 import com.juniverse.pdf.dto.OcrPropertiesDTO;
 import com.juniverse.pdf.dto.TextLineDTO;
+import com.juniverse.pdf.exception.ServiceException;
 import lombok.AllArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import net.sourceforge.tess4j.ITessAPI.TessPageIteratorLevel;
 import net.sourceforge.tess4j.Tesseract;
@@ -33,7 +35,7 @@ public class OcrEngineImpl implements OcrEngine{
 		try {
 			rawLines = createTesseract(language, dpi).getWords(pageImage, TessPageIteratorLevel.RIL_TEXTLINE);
 		} catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
-			throw new RuntimeException(
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
 					"No se pudo cargar libtesseract. Instala tesseract-ocr en el sistema", e);
 		}
 
@@ -78,7 +80,7 @@ public class OcrEngineImpl implements OcrEngine{
 	 private String resolve(String configuredPath) {
 		Path dir = Path.of(configuredPath).toAbsolutePath().normalize();
 		if (!Files.isDirectory(dir)) {
-			throw new UncheckedIOException("The tessdata folder does not exist: " + dir
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "The tessdata folder does not exist: " + dir
 					+ ". Set TESSDATA_PREFIX or run from the project root",
 					new NoSuchFileException(dir.toString()));
 		}

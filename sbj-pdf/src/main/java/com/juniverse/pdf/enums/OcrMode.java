@@ -1,4 +1,4 @@
-package com.juniverse.pdf.tools;
+package com.juniverse.pdf.enums;
 /**
  * Cuándo aplicar OCR a una página.
  */

@@ -1,4 +1,4 @@
-package com.juniverse.pdf.tools;
+package com.juniverse.pdf.utils;
 
 import org.springframework.util.StringUtils;
 
@@ -6,9 +6,9 @@ import org.springframework.util.StringUtils;
  *
  * @author Java Universe
  */
-public final class FileTools {
+public final class FileToolsUtil {
     
-    private FileTools() {
+    private FileToolsUtil() {
         
     }
 

@@ -1,9 +1,12 @@
-package com.juniverse.pdf.tools;
+package com.juniverse.pdf.enums;
+
+import lombok.Getter;
 
 /**
  *
  * @author Java Universe
  */
+@Getter
 public enum Angles {
     DEGREE_45(45),
     DEGREE_90(90),
@@ -15,9 +18,5 @@ public enum Angles {
         this.degree = degree;
     }
 
-    public Integer getDegree() {
-        return degree;
-    }
-
-    private final Integer degree;
+	private final Integer degree;
 }

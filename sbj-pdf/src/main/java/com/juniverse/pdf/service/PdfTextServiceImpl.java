@@ -1,6 +1,8 @@
 package com.juniverse.pdf.service;
 
 import java.io.IOException;
+
+import com.juniverse.pdf.utils.ValidatorUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -18,10 +20,8 @@ public class PdfTextServiceImpl implements PdfTextService {
     @Override
     public String extractText(MultipartFile inputPdfPath) {
         String text = "";
-        try (
-                PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
+        try (PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
             PDFTextStripper pdfStripper = new PDFTextStripper();
-            // Extraer el texto del PDF
             text = pdfStripper.getText(document);
             log.debug("Text: {}", text);
         } catch (IOException ex) {
@@ -36,9 +36,7 @@ public class PdfTextServiceImpl implements PdfTextService {
         String text = "";
         try (PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
             int totalPages = document.getNumberOfPages();
-            if (startPage < 1 || endPage > totalPages || startPage > endPage) {
-                throw new IllegalArgumentException("Invalid page range.");
-            }
+            ValidatorUtil.validatePages(startPage,endPage,totalPages);
             PDFTextStripper pdfStripper = new PDFTextStripper();
             pdfStripper.setStartPage(startPage);
             pdfStripper.setEndPage(endPage);

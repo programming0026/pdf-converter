@@ -5,12 +5,15 @@ import com.juniverse.pdf.dto.ConversionResultDTO;
 import com.juniverse.pdf.dto.OcrPropertiesDTO;
 import com.juniverse.pdf.dto.ResponseDTO;
 import com.juniverse.pdf.dto.TextLineDTO;
-import com.juniverse.pdf.tools.OcrMode;
+import com.juniverse.pdf.exception.ServiceException;
+import com.juniverse.pdf.enums.OcrMode;
+import com.juniverse.pdf.utils.ValidatorUtil;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.apache.pdfbox.Loader;
 import org.springframework.web.multipart.MultipartFile;
@@ -37,9 +40,7 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	}
 
 	private ResponseDTO<ConversionResultDTO> convert(PDDocument document, ConversionOptionsDTO options) throws IOException {
-		if (document.isEncrypted() && !document.getCurrentAccessPermission().canExtractContent()) {
-			throw new IllegalArgumentException("The PDF does not allow content extraction");
-		}
+		ValidatorUtil.validateDocument(document);
 
 		int pageCount = document.getNumberOfPages();
 		var renderer = new PDFRenderer(document);
@@ -48,7 +49,7 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 
 		for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
 			if (Thread.currentThread().isInterrupted()) {
-				throw new RuntimeException(String.valueOf(pageNumber));
+				throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, String.valueOf(pageNumber));
 			}
 
 			List<TextLineDTO> pageLines = options.ocrMode() == OcrMode.ALWAYS

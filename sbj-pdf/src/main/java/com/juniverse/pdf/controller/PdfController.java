@@ -11,9 +11,9 @@ import com.juniverse.pdf.service.PdfSecurityService;
 import com.juniverse.pdf.service.PdfTextService;
 import com.juniverse.pdf.service.PdfToMarkdownConverter;
 import com.juniverse.pdf.service.ZipService;
-import com.juniverse.pdf.tools.Angles;
-import com.juniverse.pdf.tools.FileTools;
-import com.juniverse.pdf.tools.OcrMode;
+import com.juniverse.pdf.enums.Angles;
+import com.juniverse.pdf.utils.FileToolsUtil;
+import com.juniverse.pdf.enums.OcrMode;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -37,7 +37,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -87,7 +86,7 @@ public class PdfController {
             @RequestParam(name = "angle") Angles angle,
             HttpServletResponse response) throws IOException {
         log.info("Type: {}", file.getContentType());
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_rotate.pdf");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rotate.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfEditService.rotate(file, response.getOutputStream(), angle.getDegree());
@@ -100,7 +99,7 @@ public class PdfController {
             @RequestParam(name = "end") Integer endPage,
             HttpServletResponse response) throws IOException {
         log.info("Type: {}", file.getContentType());
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_rotate.pdf");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rotate.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfEditService.rotate(file, response.getOutputStream(), angle.getDegree(), startPage, endPage);
@@ -112,7 +111,7 @@ public class PdfController {
             @RequestParam(name = "end") Integer endPage,
             HttpServletResponse response) throws IOException {
         log.info("Type: {}", file.getContentType());
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_extract.pdf");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_extract.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfEditService.extractPages(file, response.getOutputStream(), startPage, endPage);
@@ -122,7 +121,7 @@ public class PdfController {
     public void converterImageToPdf(@RequestParam(name = "file") MultipartFile file,
             HttpServletResponse response) throws IOException {
         log.info("Type: {}", file.getContentType());
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_converter.pdf");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_converter.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfConversionService.imageToPdf(file, response.getOutputStream());
@@ -146,7 +145,7 @@ public class PdfController {
         log.info("Type: {}", file.getContentType());
         List<FilesDTO> pdfs = pdfEditService.split(file, size);
 
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_split.zip");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_split.zip");
         response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         zipService.zip(pdfs, response.getOutputStream());
@@ -156,7 +155,7 @@ public class PdfController {
     public void compress(@RequestParam(name = "file") MultipartFile file,
             HttpServletResponse response) throws IOException {
         log.info("Type: {}", file.getContentType());
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_compress.pdf");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_compress.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfOptimizeService.compress(file, response.getOutputStream());
@@ -167,7 +166,7 @@ public class PdfController {
             @RequestParam(name = "password") String password,
             HttpServletResponse response) throws IOException {
         log.info("Type: {}", file.getContentType());
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_rm_pwd.pdf");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rm_pwd.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfSecurityService.removePassword(file, response.getOutputStream(), new String(Base64.getDecoder().decode(password)));
@@ -179,7 +178,7 @@ public class PdfController {
             HttpServletResponse response) throws IOException {
         log.info("Type: {}", file.getContentType());
         List<FilesDTO> pdfs = pdfConversionService.pdfToImage(file, dpi);
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_images.zip");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_images.zip");
         response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         zipService.zip(pdfs, response.getOutputStream());
@@ -192,7 +191,7 @@ public class PdfController {
             @RequestParam(name = "watermark", defaultValue = "") String watermarkText,
             HttpServletResponse response) throws IOException {
         log.info("Type: {}", file.getContentType());
-        String out = FileTools.getExtension(file.getOriginalFilename(), "_watermark.pdf");
+        String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_watermark.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
         pdfEditService.watermark(file, response.getOutputStream(), watermarkText, angle.getDegree());
@@ -215,7 +214,7 @@ public class PdfController {
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "markdown", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename(FileTools.getExtension(file.getOriginalFilename(), ".md"), StandardCharsets.UTF_8)
+                        .filename(FileToolsUtil.getExtension(file.getOriginalFilename(), ".md"), StandardCharsets.UTF_8)
                         .build()
                         .toString())
                 .header("X-Page-Count", String.valueOf(result.getContent().pageCount()))
