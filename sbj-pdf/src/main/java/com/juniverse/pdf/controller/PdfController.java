@@ -13,11 +13,18 @@ import com.juniverse.pdf.service.PdfToMarkdownConverter;
 import com.juniverse.pdf.service.ZipService;
 import com.juniverse.pdf.enums.Angles;
 import com.juniverse.pdf.utils.FileToolsUtil;
+import com.juniverse.pdf.utils.ValidatorUtil;
+import com.juniverse.pdf.enums.OcrLanguage;
 import com.juniverse.pdf.enums.OcrMode;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -67,6 +74,7 @@ public class PdfController {
      */
     @PostMapping(path = "/extract/text", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ResponseDTO<String>> extractText(@RequestParam(name = "file") MultipartFile file) {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-ExtractText: {}", file.getContentType());
         ResponseDTO<String> response = new ResponseDTO<>();
         String text = pdfTextService.extractText(file);
@@ -85,8 +93,9 @@ public class PdfController {
      */
     @PostMapping(path = "/extract/text/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ResponseDTO<String>> extractText(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "start") Integer startPage,
-            @RequestParam(name = "end") Integer endPage) {
+            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start must be at least 1") Integer startPage,
+            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end must be at least 1") Integer endPage) {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-ExtractText: {}", file.getContentType());
         ResponseDTO<String> response = new ResponseDTO<>();
         String text = pdfTextService.extractText(file, startPage, endPage);
@@ -107,6 +116,7 @@ public class PdfController {
     public void rotate(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "angle") Angles angle,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-Rotate: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rotate.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
@@ -125,9 +135,10 @@ public class PdfController {
     @PostMapping(path = "/rotate/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void rotate(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "angle") Angles angle,
-            @RequestParam(name = "start") Integer startPage,
-            @RequestParam(name = "end") Integer endPage,
+            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start must be at least 1") Integer startPage,
+            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end must be at least 1") Integer endPage,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-Rotate: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rotate.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
@@ -144,9 +155,10 @@ public class PdfController {
      */
     @PostMapping(path = "/extract/document/pages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void extractDocument(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "start") Integer startPage,
-            @RequestParam(name = "end") Integer endPage,
+            @RequestParam(name = "start") @NotNull @Min(value = 1, message = "start must be at least 1") Integer startPage,
+            @RequestParam(name = "end") @NotNull @Min(value = 1, message = "end must be at least 1") Integer endPage,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-ExtractDocument: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_extract.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
@@ -164,6 +176,7 @@ public class PdfController {
     @PostMapping(path = "/converter/image-to-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void converterImageToPdf(@RequestParam(name = "file") MultipartFile file,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validateImageFile(file);
         log.info("Type-converterImageToPdf: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_converter.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
@@ -180,8 +193,11 @@ public class PdfController {
     @PostMapping(path = "/merge/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void merge(
             @Parameter(in = ParameterIn.DEFAULT, schema = @Schema(implementation = MultipartFilesRequest.class))
-            @RequestPart(name = "files", required = false) MultipartFile[] files,
+            @RequestPart(name = "files", required = false) @NotNull(message = "files are required") @Size(min = 2, message = "at least two files are required to merge") MultipartFile[] files,
             HttpServletResponse response) throws IOException {
+        for (MultipartFile pdf : files) {
+            ValidatorUtil.validatePdf(pdf);
+        }
         String out = "files_merge.pdf";
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + out + "\"");
@@ -197,8 +213,9 @@ public class PdfController {
      */
     @PostMapping(path = "/split/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE})
     public void split(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "sizePerDocument", defaultValue = "1048576") Integer size,
+            @RequestParam(name = "sizePerDocument", defaultValue = "1048576") @Min(value = 1, message = "sizePerDocument must be at least 1 byte") Integer size,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-split: {}", file.getContentType());
         List<FilesDTO> pdfs = pdfEditService.split(file, size);
 
@@ -218,6 +235,7 @@ public class PdfController {
     @PostMapping(path = "/compress/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void compress(@RequestParam(name = "file") MultipartFile file,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-compress: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_compress.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
@@ -234,8 +252,9 @@ public class PdfController {
      */
     @PostMapping(path = "/remove", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void removePwd(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "password") String password,
+            @RequestParam(name = "password") @NotBlank(message = "password must not be blank") String password,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-remove: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_rm_pwd.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
@@ -252,8 +271,9 @@ public class PdfController {
      */
     @PostMapping(path = "/converter/pdf-to-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE})
     public void converterPdfToImage(@RequestParam(name = "file") MultipartFile file,
-            @RequestParam(name = "dpi", defaultValue = "300") Integer dpi,
+            @RequestParam(name = "dpi", defaultValue = "300") @Min(value = 72, message = "dpi must be at least 72") @Max(value = 600, message = "dpi must be at most 600") Integer dpi,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validatePdf(file);
         log.info("Type: {}", file.getContentType());
         List<FilesDTO> pdfs = pdfConversionService.pdfToImage(file, dpi);
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_images.zip");
@@ -273,8 +293,9 @@ public class PdfController {
     @PostMapping(path = "/watermark", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = {MediaType.APPLICATION_PDF_VALUE})
     public void watermark(@RequestParam(name = "file") MultipartFile file,
             @RequestParam(name = "angle") Angles angle,
-            @RequestParam(name = "watermark", defaultValue = "") String watermarkText,
+            @RequestParam(name = "watermark", defaultValue = "") @NotBlank(message = "watermark text must not be blank") String watermarkText,
             HttpServletResponse response) throws IOException {
+        ValidatorUtil.validatePdf(file);
         log.info("Type-watermark: {}", file.getContentType());
         String out = FileToolsUtil.getExtension(file.getOriginalFilename(), "_watermark.pdf");
         response.setContentType(MediaType.APPLICATION_PDF_VALUE);
@@ -289,7 +310,7 @@ public class PdfController {
      * @param pageSeparators whether to insert {@code ---} between pages
      * @param removePageNumbers whether to drop standalone page numbers
      * @param ocr the OCR mode, or {@code null} to use the server default
-     * @param lang the Tesseract languages, or {@code null} to use the server default
+     * @param lang the OCR languages, or {@code null} to use the server default
      * @return the Markdown file with page count and OCR pages in the headers
      * @throws IOException if the PDF cannot be read
      */
@@ -302,10 +323,11 @@ public class PdfController {
             @RequestParam(defaultValue = "true") boolean removePageNumbers,
             @Parameter(description = "OCR mode; if omitted, the one configured on the server")
             @RequestParam(required = false) OcrMode ocr,
-            @Parameter(description = "Tesseract languages", example = "spa+eng")
-            @RequestParam(required = false) String lang) throws IOException {
+            @Parameter(description = "OCR languages (SPANISH, ENGLISH); repeat the parameter or separate with commas to use several. If omitted, the one configured on the server")
+            @RequestParam(required = false) List<OcrLanguage> lang) throws IOException {
 
-        var options = new ConversionOptionsDTO(pageSeparators, removePageNumbers, ocr, lang);
+        ValidatorUtil.validatePdf(file);
+        var options = new ConversionOptionsDTO(pageSeparators, removePageNumbers, ocr, OcrLanguage.toTesseractCode(lang));
         ResponseDTO<ConversionResultDTO> result = pdfToMarkdownService.convert(file, options);
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "markdown", StandardCharsets.UTF_8))

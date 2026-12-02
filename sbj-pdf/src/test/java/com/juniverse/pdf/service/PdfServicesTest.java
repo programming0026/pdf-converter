@@ -1,6 +1,7 @@
 package com.juniverse.pdf.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,6 +11,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
 import javax.imageio.ImageIO;
+
+import com.juniverse.pdf.exception.ServiceException;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -68,15 +71,15 @@ class PdfServicesTest {
         assertTrue(all.contains("Page 1") && all.contains("Page 3"));
         String range = text.extractText(input, 2, 2);
         assertTrue(range.contains("Page 2"));
-        assertTrue(!range.contains("Page 1"));
+		assertFalse(range.contains("Page 1"));
     }
 
     @Test
-    void invalidTextRangeThrowsIllegalArgumentException() throws IOException {
+    void invalidTextRangeThrowsServiceException() throws IOException {
         MockMultipartFile input = file(pdf(2));
-        assertThrows(IllegalArgumentException.class, () -> text.extractText(input, 0, 1));
-        assertThrows(IllegalArgumentException.class, () -> text.extractText(input, 2, 5));
-        assertThrows(IllegalArgumentException.class, () -> text.extractText(input, 2, 1));
+        assertThrows(ServiceException.class, () -> text.extractText(input, 0, 1));
+        assertThrows(ServiceException.class, () -> text.extractText(input, 2, 5));
+        assertThrows(ServiceException.class, () -> text.extractText(input, 2, 1));
     }
 
     @Test

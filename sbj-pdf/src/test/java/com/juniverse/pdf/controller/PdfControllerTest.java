@@ -109,7 +109,7 @@ class PdfControllerTest {
                         .param("pageSeparators", "true")
                         .param("removePageNumbers", "false")
                         .param("ocr", OcrMode.ALWAYS.name())
-                        .param("lang", "spa+eng"))
+                        .param("lang", "SPANISH", "ENGLISH"))
                 .andExpect(status().isOk());
 
         ConversionOptionsDTO options = capturedOptions();

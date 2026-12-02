@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 
+import com.juniverse.pdf.exception.ServiceException;
 import com.juniverse.pdf.utils.ValidatorUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
@@ -43,11 +44,13 @@ public class PdfEditServiceImpl implements PdfEditService {
      * @param rotationAngle the rotation angle in degrees
      * @param startPage first page to rotate
      * @param endPage last page to rotate (inclusive)
+     * @throws ServiceException if the page range is invalid
      */
     @Override
     public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle, int startPage, int endPage) {
         try (
             PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
+            ValidatorUtil.validatePages(startPage, endPage, document.getNumberOfPages());
             for (int i = 0; i < document.getNumberOfPages(); i++) {
                 PDPage page = document.getPage(i);
                 int currentPage = i + 1;
@@ -109,6 +112,8 @@ public class PdfEditServiceImpl implements PdfEditService {
             }
             newDocument.save(outputPdfPath);
             newDocument.close();
+        } catch (ServiceException ex) {
+            throw ex;
         } catch (Exception ex) {
             log.error("Error-ExtractPages: ", ex);
         }
