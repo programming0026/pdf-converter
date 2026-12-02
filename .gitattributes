@@ -1,7 +1,9 @@
-# Normaliza los finales de línea y protege los binarios
-* text=auto
+# Normaliza los finales de línea y protege los binarios.
+# Los archivos de texto (código, configuración, documentación) siempre usan LF,
+# también en el directorio de trabajo de Windows (prevalece sobre core.autocrlf).
+* text=auto eol=lf
 
-# Se ejecutan en Linux/Docker: siempre LF (un CRLF rompe run.sh en Alpine)
+# Se ejecutan en Linux/Docker: un CRLF rompe run.sh (ya cubiertos por la regla anterior, se dejan explícitos)
 *.sh text eol=lf
 Dockerfile text eol=lf
 .dockerignore text eol=lf
@@ -29,3 +31,4 @@ Dockerfile text eol=lf
 *.zip binary
 *.7z binary
 *.rar binary
+*.traineddata binary

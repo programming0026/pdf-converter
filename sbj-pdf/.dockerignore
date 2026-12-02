@@ -9,3 +9,5 @@ target
 logs
 HELP.md
 nbactions.xml
+# El contenedor usa el Tesseract instalado con apt (TESSDATA_PREFIX); no hace falta enviarlos al build
+tessdata
