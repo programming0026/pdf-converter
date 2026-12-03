@@ -70,6 +70,18 @@ Cada cliente tiene un *token bucket* en memoria (por instancia) sobre `/api/pdf/
 | `ratelimit.burst` | `RATELIMIT_BURST` | `20` |
 | `ratelimit.trust-forwarded-header` | `RATELIMIT_TRUST_FORWARDED_HEADER` | `false` |
 
+### Operaciones pesadas
+
+Render a imagen, conversión a Markdown (OCR), compresión, división y marca de agua mantienen documentos completos en memoria, así que solo `heavywork.max-concurrent` pueden ejecutarse a la vez (por instancia). Una petición espera hasta `heavywork.queue-timeout-seconds` por un cupo; si no se libera responde `503` con `Retry-After` y `problem+json`.
+
+| Propiedad | Variable | Valor por defecto |
+|---|---|---|
+| `heavywork.enabled` | `HEAVYWORK_ENABLED` | `true` |
+| `heavywork.max-concurrent` | `HEAVYWORK_MAX_CONCURRENT` | `2` |
+| `heavywork.queue-timeout-seconds` | `HEAVYWORK_QUEUE_TIMEOUT_SECONDS` | `10` |
+
+El heap de la JVM se limita con `-XX:MaxRAMPercentage` (`MAX_RAM_PERCENTAGE`, por defecto `70`), de modo que respete el límite de memoria del contenedor; un valor en `JAVA_OPTS` tiene prioridad.
+
 ## Endpoints
 
 Base: `/api/pdf` · Todos son `POST` con `multipart/form-data`.
