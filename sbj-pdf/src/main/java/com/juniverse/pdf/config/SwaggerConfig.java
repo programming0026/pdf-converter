@@ -1,5 +1,8 @@
 package com.juniverse.pdf.config;
 
+import com.juniverse.pdf.dto.ConfigSwaggerDTO;
+import com.juniverse.pdf.utils.Constants;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -11,8 +14,16 @@ import io.swagger.v3.oas.models.info.Info;
  * @author Java Universe
  */
 @Configuration
+@EnableConfigurationProperties(ConfigSwaggerDTO.class)
 public class SwaggerConfig {
+    /**
+     * Configuración de Swagger.
+     */
+    private final ConfigSwaggerDTO config;
 
+    public SwaggerConfig(ConfigSwaggerDTO config) {
+        this.config = config;
+    }
     /**
      * Builds the OpenAPI configuration.
      *
@@ -20,7 +31,7 @@ public class SwaggerConfig {
      */
     @Bean
     OpenAPI openAPI() {
-        return new OpenAPI().info(new Info().title("Pdf").version("1.0.2")
+        return new OpenAPI().info(new Info().title(config.getApplication()).version(config.getVersion())
                 .description("Application for PDF files").contact(getContact()));
     }
 
@@ -30,7 +41,7 @@ public class SwaggerConfig {
      * @return the contact data
      */
     private Contact getContact() {
-        return new Contact().name("Java Universe")
-                .url("https://github.com/programming0026");
+        return new Contact().name(Constants.SWAGGER_NAME)
+                .url(Constants.SWAGGER_URL);
     }
 }

@@ -13,4 +13,10 @@ public final class Constants {
 
   /** Header used to receive and return the trace identifier. */
   public static final String TRACE_HEADER = "X-Trace-Id";
+
+  /** Nombre Swagger. */
+  public static final String SWAGGER_NAME = "Java Universe";
+
+  /** URL de Swagger. */
+  public static final String SWAGGER_URL = "https://github.com/programming0026";
 }

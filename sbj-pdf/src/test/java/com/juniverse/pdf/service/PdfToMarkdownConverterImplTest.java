@@ -1,0 +1,124 @@
+package com.juniverse.pdf.service;
+
+import static com.juniverse.pdf.support.PdfTestSupport.Line;
+import static com.juniverse.pdf.support.PdfTestSupport.corruptPdf;
+import static com.juniverse.pdf.support.PdfTestSupport.encrypt;
+import static com.juniverse.pdf.support.PdfTestSupport.pdfUpload;
+import static com.juniverse.pdf.support.PdfTestSupport.pdfWithLines;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.juniverse.pdf.dto.ConversionOptionsDTO;
+import com.juniverse.pdf.dto.ConversionResultDTO;
+import com.juniverse.pdf.dto.OcrPropertiesDTO;
+import com.juniverse.pdf.dto.ResponseDTO;
+import com.juniverse.pdf.dto.TextLineDTO;
+import com.juniverse.pdf.enums.OcrMode;
+import com.juniverse.pdf.exception.ServiceException;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.util.List;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Tests of {@link PdfToMarkdownConverterImpl}.
+ *
+ * @author Java Universe
+ */
+class PdfToMarkdownConverterImplTest {
+
+    private static final String OCR_TEXT = "Recognized by OCR";
+
+    private OcrEngine ocrEngine;
+    private PdfToMarkdownConverterImpl converter;
+
+    @BeforeEach
+    void setUp() {
+        ocrEngine = mock(OcrEngine.class);
+        when(ocrEngine.recognize(any(BufferedImage.class), anyInt(), any(), anyInt()))
+                .thenAnswer(call -> List.of(new TextLineDTO(OCR_TEXT, 12f, false, call.getArgument(1), true)));
+        var properties = new OcrPropertiesDTO(OcrMode.AUTO, "./tessdata", "spa+eng", 72, 20, 30f);
+        converter = new PdfToMarkdownConverterImpl(ocrEngine, properties, new MarkdownRendererImpl());
+    }
+
+    private static ConversionOptionsDTO options(OcrMode mode) {
+        return new ConversionOptionsDTO(false, true, mode, "eng");
+    }
+
+    private static byte[] textAndBlankPage() throws IOException {
+        return pdfWithLines(
+                new Line[] {Line.body("This page has more than twenty characters of digital text", 700)},
+                new Line[0]);
+    }
+
+    @Test
+    void autoModeUsesDigitalTextAndOcrOnlyForPagesWithoutText() throws IOException {
+        ResponseDTO<ConversionResultDTO> response =
+                converter.convert(pdfUpload(textAndBlankPage()), options(OcrMode.AUTO));
+
+        ConversionResultDTO result = response.getContent();
+        assertEquals(2, result.pageCount());
+        assertEquals(List.of(2), result.ocrPages());
+        assertTrue(result.markdown().contains("This page has more than twenty characters"));
+        assertTrue(result.markdown().contains(OCR_TEXT));
+        verify(ocrEngine, times(1)).recognize(any(), eq(2), eq("eng"), eq(72));
+    }
+
+    @Test
+   void neverModeSkipsOcrEvenWhenAPageIsBlank() throws IOException {
+        ConversionResultDTO result =
+                converter.convert(pdfUpload(textAndBlankPage()), options(OcrMode.NEVER)).getContent();
+
+        assertTrue(result.ocrPages().isEmpty());
+        verify(ocrEngine, never()).recognize(any(), anyInt(), any(), anyInt());
+    }
+
+    @Test
+    void alwaysModeRunsOcrOnEveryPage() throws IOException {
+        ConversionResultDTO result =
+                converter.convert(pdfUpload(textAndBlankPage()), options(OcrMode.ALWAYS)).getContent();
+
+        assertEquals(List.of(1, 2), result.ocrPages());
+		assertFalse(result.markdown().contains("digital text"));
+        verify(ocrEngine, times(2)).recognize(any(), anyInt(), any(), anyInt());
+    }
+
+    @Test
+    void interruptedThreadAbortsTheConversion() throws IOException {
+        byte[] pdf = textAndBlankPage();
+        Thread.currentThread().interrupt();
+        try {
+            ServiceException ex = assertThrows(ServiceException.class,
+                    () -> converter.convert(pdfUpload(pdf), options(OcrMode.NEVER)));
+            assertTrue(ex.getMessage().contains("página 1"));
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    void documentThatForbidsExtractionIsRejected() throws IOException {
+        AccessPermission permission = new AccessPermission();
+        permission.setCanExtractContent(false);
+        byte[] locked = encrypt(textAndBlankPage(), "owner", "", permission);
+
+        assertThrows(ServiceException.class, () -> converter.convert(pdfUpload(locked), options(OcrMode.AUTO)));
+    }
+
+    @Test
+    void unreadablePdfPropagatesTheIoError() {
+        assertThrows(IOException.class, () -> converter.convert(pdfUpload(corruptPdf()), options(OcrMode.AUTO)));
+    }
+}
