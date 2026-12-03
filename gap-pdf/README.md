@@ -64,30 +64,6 @@ Todas las entradas inválidas se reportan como `InvalidInputException` (hereda d
 
 `OcrLanguage` es el enum de idiomas admitidos (`SPANISH` → `spa`, `ENGLISH` → `eng`), igual que en la API. `OcrLanguage.toTesseractCode(...)` los une al formato de Tesseract (`spa+eng`). Para añadir un idioma: una constante nueva en el enum y su `*.traineddata` en `pdf-engine/src/main/assets/tessdata`.
 
-## Compilar (todo en Docker)
-
-```sh
-./build.sh                      # tests del motor + APK debug  → app/build/outputs/apk/debug/app-debug.apk
-./build.sh :app:bundleRelease   # AAB de release
-./build.sh :pdf-engine:testDebugUnitTest   # solo los tests del motor
-```
-
-No necesitas JDK, Gradle ni Android SDK en el host: el `Dockerfile` los trae. La caché de Gradle vive en el volumen `gap-gradle-cache`.
-
-- Gradle avisa de que `sdk.dir` de `local.properties` no existe; es el SDK de Android Studio en Windows y dentro del contenedor se usa el del `Dockerfile`, así que no afecta.
-- Si compilaste antes desde Android Studio y Docker falla en `:app:packageDebugResources`, ejecuta `./build.sh :app:clean` y vuelve a compilar.
-
-## AdMob
-
-Por defecto se usan los **IDs de prueba** de Google (debug siempre los usa). Para publicar, pasa los reales como propiedades de Gradle (no los subas al repo). Con Docker van en la línea de comandos, porque el contenedor no lee el `~/.gradle/gradle.properties` del equipo:
-
-```sh
-./build.sh :app:bundleRelease -Pgap.admob.appId=ca-app-pub-XXXX~YYYY \
-  -Pgap.admob.bannerId=ca-app-pub-XXXX/ZZZZ -Pgap.admob.interstitialId=ca-app-pub-XXXX/WWWW
-```
-
-Cómo crear los IDs, firmar el AAB y subirlo a Play: [`docs/PUBLICAR.md`](docs/PUBLICAR.md). Política de privacidad: [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md).
-
 ## Notas de diseño
 
 - Los archivos se leen y escriben con el selector del sistema (SAF): no se piden permisos de almacenamiento.
