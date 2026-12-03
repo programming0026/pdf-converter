@@ -1,0 +1,6 @@
+<resources>
+    <color name="surface_light">#F8FAFC</color>
+    <color name="surface_dark">#020617</color>
+    <color name="brand_600">#4F46E5</color>
+    <color name="accent_500">#06B6D4</color>
+</resources>
