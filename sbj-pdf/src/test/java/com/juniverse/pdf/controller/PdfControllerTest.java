@@ -39,7 +39,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static com.juniverse.pdf.support.PdfTestSupport.png;
+import static com.juniverse.pdf.utils.PdfTestUtil.png;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;

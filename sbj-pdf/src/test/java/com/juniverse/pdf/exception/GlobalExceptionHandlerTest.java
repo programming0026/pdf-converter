@@ -6,10 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.juniverse.pdf.dto.ValidationSampleDTO;
 import com.juniverse.pdf.utils.Constants;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
-import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -58,7 +58,6 @@ class GlobalExceptionHandlerTest {
         assertEquals(status.getReasonPhrase(), body.getTitle());
         assertEquals("/api/pdf/demo", body.getType().toString());
         assertNotNull(body.getProperties().get("timestamp"));
-        assertEquals(status.value(), body.getProperties().get("status"));
     }
 
     @Test
@@ -121,15 +120,9 @@ class GlobalExceptionHandlerTest {
         assertEquals("invalido", errors.get("arg2"));
     }
 
-    /** Bean used to produce real constraint violations. */
-    static class Sample {
-        @NotBlank(message = "no puede estar vacío")
-        String name = "";
-    }
-
     @Test
     void constraintViolationListsEachProperty() {
-        var violations = Validation.buildDefaultValidatorFactory().getValidator().validate(new Sample());
+        var violations = Validation.buildDefaultValidatorFactory().getValidator().validate(new ValidationSampleDTO());
 
         ResponseEntity<ProblemDetail> response =
                 handler.handleConstraintViolation(new ConstraintViolationException(violations), request);

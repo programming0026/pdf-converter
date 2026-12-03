@@ -1,9 +1,9 @@
 package com.juniverse.pdf.utils;
 
-import static com.juniverse.pdf.support.PdfTestSupport.corruptPdf;
-import static com.juniverse.pdf.support.PdfTestSupport.encrypt;
-import static com.juniverse.pdf.support.PdfTestSupport.pdf;
-import static com.juniverse.pdf.support.PdfTestSupport.pdfUpload;
+import static com.juniverse.pdf.utils.PdfTestUtil.corruptPdf;
+import static com.juniverse.pdf.utils.PdfTestUtil.encrypt;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdf;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdfUpload;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;

@@ -1,8 +1,8 @@
 package com.juniverse.pdf.utils;
 
-import static com.juniverse.pdf.support.PdfTestSupport.encrypt;
-import static com.juniverse.pdf.support.PdfTestSupport.pdf;
-import static com.juniverse.pdf.support.PdfTestSupport.png;
+import static com.juniverse.pdf.utils.PdfTestUtil.encrypt;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdf;
+import static com.juniverse.pdf.utils.PdfTestUtil.png;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

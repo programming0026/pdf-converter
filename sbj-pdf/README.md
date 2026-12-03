@@ -55,7 +55,20 @@ El `Dockerfile` compila con `maven:3.9.7-amazoncorretto-21-al2023` y ejecuta el 
 | `spring.servlet.multipart.max-file-size` | `100MB` |
 | `spring.servlet.multipart.max-request-size` | `100MB` |
 
-CORS está abierto (`@CrossOrigin`) y se expone el header `Content-Disposition` para que el navegador lea el nombre del archivo.
+### CORS
+
+Solo los orígenes de `cors.allowed-origins` pueden llamar a la API desde un navegador (por defecto `http://localhost:5173` y `http://localhost:3003`; se sobrescribe con la variable `CORS_ALLOWED_ORIGINS`, separando varios con coma). Se permiten `POST` y `OPTIONS`, y se exponen los headers `Content-Disposition`, `X-Trace-Id` y `Retry-After` para que el frontend los lea. Si un gateway delante ya añade cabeceras CORS, desactívalas allí o aquí para que no se dupliquen.
+
+### Rate limiting
+
+Cada cliente tiene un *token bucket* en memoria (por instancia) sobre `/api/pdf/**`; health, Swagger y los preflight `OPTIONS` no se limitan. Al agotarlo responde `429` con `Retry-After` y el mismo formato `problem+json` que los demás errores.
+
+| Propiedad | Variable | Valor por defecto |
+|---|---|---|
+| `ratelimit.enabled` | `RATELIMIT_ENABLED` | `true` |
+| `ratelimit.requests-per-minute` | `RATELIMIT_REQUESTS_PER_MINUTE` | `60` |
+| `ratelimit.burst` | `RATELIMIT_BURST` | `20` |
+| `ratelimit.trust-forwarded-header` | `RATELIMIT_TRUST_FORWARDED_HEADER` | `false` |
 
 ## Endpoints
 

@@ -1,10 +1,9 @@
 package com.juniverse.pdf.service;
 
-import static com.juniverse.pdf.support.PdfTestSupport.Line;
-import static com.juniverse.pdf.support.PdfTestSupport.corruptPdf;
-import static com.juniverse.pdf.support.PdfTestSupport.encrypt;
-import static com.juniverse.pdf.support.PdfTestSupport.pdfUpload;
-import static com.juniverse.pdf.support.PdfTestSupport.pdfWithLines;
+import static com.juniverse.pdf.utils.PdfTestUtil.corruptPdf;
+import static com.juniverse.pdf.utils.PdfTestUtil.encrypt;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdfUpload;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdfWithLines;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -18,6 +17,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.juniverse.pdf.dto.PdfLineDTO;
 import com.juniverse.pdf.dto.ConversionOptionsDTO;
 import com.juniverse.pdf.dto.ConversionResultDTO;
 import com.juniverse.pdf.dto.OcrPropertiesDTO;
@@ -59,8 +59,8 @@ class PdfToMarkdownConverterImplTest {
 
     private static byte[] textAndBlankPage() throws IOException {
         return pdfWithLines(
-                new Line[] {Line.body("This page has more than twenty characters of digital text", 700)},
-                new Line[0]);
+                new PdfLineDTO[] {PdfLineDTO.body("This page has more than twenty characters of digital text", 700)},
+                new PdfLineDTO[0]);
     }
 
     @Test

@@ -1,7 +1,7 @@
-package com.juniverse.pdf;
+package com.juniverse.pdf.integration;
 
-import static com.juniverse.pdf.support.PdfTestSupport.corruptPdf;
-import static com.juniverse.pdf.support.PdfTestSupport.pdf;
+import static com.juniverse.pdf.utils.PdfTestUtil.corruptPdf;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,12 +22,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.filter.CorsFilter;
 
 /**
  * Integration tests that start the whole Spring context (controllers, real services, filters, handlers, springdoc and
@@ -45,11 +47,14 @@ class ApplicationIntegrationTest {
     @Autowired
     private TraceFilter traceFilter;
 
+    @Autowired
+    private FilterRegistrationBean<CorsFilter> corsRegistration;
+
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(traceFilter).build();
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(traceFilter, corsRegistration.getFilter()).build();
     }
 
     private static MockMultipartFile pdfFile(String part, String name, byte[] bytes) {
@@ -212,5 +217,24 @@ class ApplicationIntegrationTest {
                         .header("Origin", "http://localhost:5173")
                         .header("Access-Control-Request-Method", "DELETE"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aNotAllowedOriginIsRejectedByCors() throws Exception {
+        mvc.perform(multipart("/pdf/rotate").file(pdfFile("file", "doc.pdf", pdf(1)))
+                        .param("angle", "DEGREE_90")
+                        .header("Origin", "https://evil.example"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void errorBodiesHaveASingleStatusField() throws Exception {
+        String body = mvc.perform(multipart("/pdf/rotate").file(pdfFile("file", "bad.pdf", corruptPdf()))
+                        .param("angle", "DEGREE_90"))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
+
+        assertEquals(1, body.split("\"status\":", -1).length - 1, body);
     }
 }

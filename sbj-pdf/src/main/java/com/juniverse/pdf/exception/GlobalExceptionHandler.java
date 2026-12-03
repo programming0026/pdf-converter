@@ -63,7 +63,6 @@ public class GlobalExceptionHandler {
 		error.setTitle(ex.getStatusCode().getReasonPhrase());
 		error.setType(URI.create(request.getRequestURI()));
 		error.setProperty("timestamp", LocalDateTime.now(ZoneOffset.UTC));
-		error.setProperty("status", ex.getStatusCode().value());
 		error.setProperty("trace", trace);
 		error.setProperty("message", ex.getMessage());
 		return ResponseEntity.status(ex.getStatusCode())
@@ -125,7 +124,6 @@ public class GlobalExceptionHandler {
 		error.setTitle(HttpStatus.valueOf(status.value()).getReasonPhrase());
 		error.setType(URI.create(request.getRequestURI()));
 		error.setProperty("timestamp", LocalDateTime.now(ZoneOffset.UTC));
-		error.setProperty("status", status.value());
 		error.setProperty("trace", getTrace());
 		error.setProperty("message", message);
 		return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
@@ -151,7 +149,6 @@ public class GlobalExceptionHandler {
 		error.setTitle(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase());
 		error.setType(URI.create(request.getRequestURI()));
 		error.setProperty("timestamp", LocalDateTime.now(ZoneOffset.UTC));
-		error.setProperty("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
 		error.setProperty("trace", trace);
 		error.setProperty("message", "Ocurrió un error interno del servidor");
 		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -269,7 +266,6 @@ public class GlobalExceptionHandler {
 		error.setTitle(HttpStatus.BAD_REQUEST.getReasonPhrase());
 		error.setType(URI.create(request.getRequestURI()));
 		error.setProperty("timestamp", LocalDateTime.now(ZoneOffset.UTC));
-		error.setProperty("status", HttpStatus.BAD_REQUEST.value());
 		error.setProperty("trace", getTrace());
 		error.setProperty("message", message);
 		error.setProperty("errors", errors);
