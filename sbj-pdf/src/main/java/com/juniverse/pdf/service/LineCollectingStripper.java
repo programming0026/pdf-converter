@@ -14,11 +14,20 @@ import java.util.Locale;
  * @author Java Universe
  */
 public class LineCollectingStripper extends PDFTextStripper {
+	/** The lines collected so far. */
 	@Getter
 	private final List<TextLineDTO> lines = new ArrayList<>();
+
+	/** Text of the line being built. */
 	private final StringBuilder currentText = new StringBuilder();
+
+	/** Sum of the font sizes of the characters of the current line. */
 	private float fontSizeSum;
+
+	/** Number of characters of the current line. */
 	private int charCount;
+
+	/** Number of bold characters of the current line. */
 	private int boldCount;
 
 	/** Creates a stripper that sorts text by position and ignores duplicated overlapping text. */

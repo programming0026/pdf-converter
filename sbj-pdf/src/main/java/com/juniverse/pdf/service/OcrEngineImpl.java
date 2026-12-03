@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import net.sourceforge.tess4j.ITessAPI.TessPageIteratorLevel;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.Word;
-import java.awt.*;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -29,6 +29,7 @@ public class OcrEngineImpl implements OcrEngine{
 	/** A vertical gap larger than this fraction of the line height marks the end of a paragraph. */
 	private static final float PARAGRAPH_GAP_RATIO = 0.8f;
 
+	/** The OCR configuration. */
 	private final OcrPropertiesDTO properties;
 
 	/**
@@ -44,7 +45,8 @@ public class OcrEngineImpl implements OcrEngine{
 	public List<TextLineDTO> recognize(BufferedImage pageImage, int pageNumber, String language, int dpi) {
 		List<Word> rawLines;
 		try {
-			rawLines = createTesseract(language, dpi).getWords(pageImage, TessPageIteratorLevel.RIL_TEXTLINE);
+			rawLines = createTesseract(language, dpi)
+					.getWords(pageImage, TessPageIteratorLevel.RIL_TEXTLINE);
 		} catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
 			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
 					"No se pudo cargar libtesseract. Instala tesseract-ocr en el sistema", e);
@@ -60,8 +62,10 @@ public class OcrEngineImpl implements OcrEngine{
 			Word line = lines.get(i);
 			Rectangle box = line.getBoundingBox();
 			float fontSizePt = box.height * 72f / dpi * LINE_BOX_TO_FONT_SIZE;
-			boolean paragraphEnd = i == lines.size() - 1 || isParagraphGap(box, lines.get(i + 1).getBoundingBox());
-			result.add(new TextLineDTO(line.getText().strip(), fontSizePt, false, pageNumber, paragraphEnd));
+			boolean paragraphEnd = i == lines.size() - 1
+					|| isParagraphGap(box, lines.get(i + 1).getBoundingBox());
+			result.add(new TextLineDTO(
+					line.getText().strip(), fontSizePt, false, pageNumber, paragraphEnd));
 		}
 		return result;
 	}
@@ -84,7 +88,8 @@ public class OcrEngineImpl implements OcrEngine{
 	}
 
 	/**
-	 * Tells whether there is a paragraph break between two lines: the gap to the next line is large or the next line is higher up (another column).
+	 * Tells whether there is a paragraph break between two lines: the gap to the next line is large or the next
+	 * line is higher up (another column).
 	 *
 	 * @param current the bounds of the current line
 	 * @param next the bounds of the next line
@@ -105,7 +110,8 @@ public class OcrEngineImpl implements OcrEngine{
 	 private String resolve(String configuredPath) {
 		Path dir = Path.of(configuredPath).toAbsolutePath().normalize();
 		if (!Files.isDirectory(dir)) {
-			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "La carpeta tessdata no existe: " + dir
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
+					"La carpeta tessdata no existe: " + dir
 					+ ". Define TESSDATA_PREFIX o ejecuta desde la raíz del proyecto",
 					new NoSuchFileException(dir.toString()));
 		}

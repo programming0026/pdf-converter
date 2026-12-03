@@ -49,7 +49,7 @@ public class PdfTextServiceImpl implements PdfTextService {
     public String extractText(MultipartFile inputPdfPath, int startPage, int endPage) {
         try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             int totalPages = document.getNumberOfPages();
-            ValidatorUtil.validatePages(startPage,endPage,totalPages);
+            ValidatorUtil.validatePages(startPage, endPage, totalPages);
             PDFTextStripper pdfStripper = new PDFTextStripper();
             pdfStripper.setStartPage(startPage);
             pdfStripper.setEndPage(endPage);

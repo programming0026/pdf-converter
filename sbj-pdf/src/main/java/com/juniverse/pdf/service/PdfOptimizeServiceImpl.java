@@ -49,7 +49,8 @@ public class PdfOptimizeServiceImpl implements PdfOptimizeService {
                         compressedImage.getGraphics().drawImage(bufferedImage, 0, 0, null);
                         ByteArrayOutputStream compressedImageFile = new ByteArrayOutputStream();
                         ImageIO.write(compressedImage, "jpg", compressedImageFile);
-                        PDImageXObject newImageXObject = PDImageXObject.createFromByteArray(document, compressedImageFile.toByteArray(), inputFile.getName());
+                        PDImageXObject newImageXObject = PDImageXObject.createFromByteArray(
+                                document, compressedImageFile.toByteArray(), inputFile.getName());
                         resources.put(name, newImageXObject);
                     }
                 }

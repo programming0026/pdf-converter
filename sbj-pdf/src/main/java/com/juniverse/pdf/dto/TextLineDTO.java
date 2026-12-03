@@ -1,6 +1,13 @@
 package com.juniverse.pdf.dto;
 
 /**
+ * A line of text with the data needed to render it as Markdown.
+ *
+ * @param text the text of the line
+ * @param fontSize the average font size in points
+ * @param bold whether most of the characters are bold
+ * @param pageNumber the page the line belongs to (1-based)
+ * @param paragraphEnd whether the line closes a paragraph
  * @author Java Universe
  */
 public record TextLineDTO(String text, float fontSize, boolean bold, int pageNumber, boolean paragraphEnd) {

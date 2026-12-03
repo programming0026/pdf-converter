@@ -14,6 +14,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class FilesDTO {
+    /** Name of the file, including its extension. */
     private String fileName;
+
+    /** Content of the file, encoded in Base64. */
     private String file;
 }

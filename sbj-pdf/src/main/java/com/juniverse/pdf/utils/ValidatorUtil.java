@@ -65,7 +65,8 @@ public final class ValidatorUtil {
 		try (InputStream in = file.getInputStream();
 				ImageInputStream imageStream = ImageIO.createImageInputStream(in)) {
 			if (imageStream == null || !ImageIO.getImageReaders(imageStream).hasNext()) {
-				throw new ServiceException(HttpStatus.BAD_REQUEST, "El archivo no es una imagen válida");
+				throw new ServiceException(HttpStatus.BAD_REQUEST,
+						"El archivo no es una imagen válida");
 			}
 		} catch (IOException ex) {
 			throw new ServiceException(HttpStatus.BAD_REQUEST, "No se pudo leer el archivo", ex);
@@ -83,7 +84,8 @@ public final class ValidatorUtil {
 		try {
 			return new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
 		} catch (IllegalArgumentException ex) {
-			throw new ServiceException(HttpStatus.BAD_REQUEST, "El valor debe estar codificado en Base64", ex);
+			throw new ServiceException(HttpStatus.BAD_REQUEST,
+					"El valor debe estar codificado en Base64", ex);
 		}
 	}
 
@@ -123,7 +125,8 @@ public final class ValidatorUtil {
 	 */
 	public static void validateDocument(PDDocument document) {
 		if (document.isEncrypted() && !document.getCurrentAccessPermission().canExtractContent()) {
-			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "El PDF no permite extraer su contenido");
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
+					"El PDF no permite extraer su contenido");
 		}
 	}
 

@@ -30,8 +30,13 @@ import java.util.List;
 @AllArgsConstructor
 @Slf4j
 public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
+	/** Recognizes the text of pages without digital text. */
 	private final OcrEngine ocrEngine;
+
+	/** The OCR configuration. */
 	private final OcrPropertiesDTO ocrPropertiesDTO;
+
+	/** Renders the text lines as Markdown. */
 	private final MarkdownRenderer markdownRenderer;
 
 	/**
@@ -43,7 +48,8 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	 * @throws IOException if the PDF cannot be read
 	 */
 	@Override
-	public ResponseDTO<ConversionResultDTO> convert(MultipartFile file, ConversionOptionsDTO options) throws IOException {
+	public ResponseDTO<ConversionResultDTO> convert(MultipartFile file, ConversionOptionsDTO options)
+			throws IOException {
 		try (PDDocument document = PdfLoaderUtil.load(file)){
 			return convert(document, options);
 		}
@@ -57,7 +63,8 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	 * @return the Markdown with the page count and the pages that needed OCR
 	 * @throws IOException if a page cannot be read or rendered
 	 */
-	private ResponseDTO<ConversionResultDTO> convert(PDDocument document, ConversionOptionsDTO options) throws IOException {
+	private ResponseDTO<ConversionResultDTO> convert(PDDocument document, ConversionOptionsDTO options)
+			throws IOException {
 		ValidatorUtil.validateDocument(document);
 
 		int pageCount = document.getNumberOfPages();
@@ -67,7 +74,8 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 
 		for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
 			if (Thread.currentThread().isInterrupted()) {
-				throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "La conversión se interrumpió en la página " + pageNumber);
+				throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
+						"La conversión se interrumpió en la página " + pageNumber);
 			}
 
 			List<TextLineDTO> pageLines = options.ocrMode() == OcrMode.ALWAYS

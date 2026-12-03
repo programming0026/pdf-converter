@@ -46,7 +46,8 @@ public class PdfEditServiceImpl implements PdfEditService {
      * @throws ServiceException if the PDF cannot be read, the page range is invalid or the result cannot be written
      */
     @Override
-    public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle, int startPage, int endPage) {
+    public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle,
+            int startPage, int endPage) {
         try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             ValidatorUtil.validatePages(startPage, endPage, document.getNumberOfPages());
             for (int i = 0; i < document.getNumberOfPages(); i++) {
@@ -133,7 +134,8 @@ public class PdfEditServiceImpl implements PdfEditService {
 
 
     /**
-     * Splits the PDF into documents that do not exceed a size, estimating the number of pages per document from the total file size.
+     * Splits the PDF into documents that do not exceed a size, estimating the number of pages per document
+     * from the total file size.
      *
      * @param inputPdfPath the PDF to split
      * @param maxSizePerDocument the maximum size of each document in bytes
@@ -200,7 +202,8 @@ public class PdfEditServiceImpl implements PdfEditService {
      * @throws ServiceException if the PDF cannot be read
      */
     @Override
-    public void watermark(MultipartFile inputFile, OutputStream output, String watermarkText, int rotationAngle) throws IOException {
+    public void watermark(MultipartFile inputFile, OutputStream output, String watermarkText, int rotationAngle)
+            throws IOException {
         try (PDDocument document = PdfLoaderUtil.load(inputFile)) {
 
             for (PDPage page : document.getPages()) {

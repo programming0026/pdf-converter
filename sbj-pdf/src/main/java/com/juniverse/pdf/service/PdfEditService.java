@@ -69,5 +69,6 @@ public interface PdfEditService {
      * @param rotationAngle the angle of the text in degrees
      * @throws IOException if the PDF cannot be read or written
      */
-    void watermark(MultipartFile inputFile, OutputStream output, String watermarkText, int rotationAngle) throws IOException;
+    void watermark(MultipartFile inputFile, OutputStream output, String watermarkText, int rotationAngle)
+            throws IOException;
 }

@@ -73,6 +73,7 @@ public final class PdfLoaderUtil {
 	 * @return the exception to throw
 	 */
 	private static ServiceException readError(IOException cause) {
-		return new ServiceException(HttpStatus.BAD_REQUEST, "No se pudo leer el PDF; el archivo está dañado", cause);
+		return new ServiceException(HttpStatus.BAD_REQUEST,
+				"No se pudo leer el PDF; el archivo está dañado", cause);
 	}
 }

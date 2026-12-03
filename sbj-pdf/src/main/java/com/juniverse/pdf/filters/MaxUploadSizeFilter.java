@@ -18,7 +18,8 @@ import java.io.IOException;
  */
 @Component
 @Order(1)
-public class MaxUploadSizeFilter implements Filter{
+public class MaxUploadSizeFilter implements Filter {
+	/** Maximum size of an upload, in bytes. */
 	private static final long MAX_UPLOAD_SIZE_BYTES = 100L * 1024 * 1024;
 
 	@Override
@@ -29,8 +30,10 @@ public class MaxUploadSizeFilter implements Filter{
 
 		long contentLength = request.getContentLengthLong();
 		if (contentLength > MAX_UPLOAD_SIZE_BYTES) {
-			response.sendError(HttpStatus.CONTENT_TOO_LARGE.value(),
-					String.format("El archivo supera el tamaño máximo permitido de %d MB.", (MAX_UPLOAD_SIZE_BYTES / 1024) / 1024));
+			long maxMegabytes = MAX_UPLOAD_SIZE_BYTES / 1024 / 1024;
+			String message = String.format(
+					"El archivo supera el tamaño máximo permitido de %d MB.", maxMegabytes);
+			response.sendError(HttpStatus.CONTENT_TOO_LARGE.value(), message);
 			return;
 		}
 

@@ -14,12 +14,19 @@ import java.util.regex.Pattern;
  * @author Java Universe
  */
 @Service
-public class MarkdownRendererImpl implements MarkdownRenderer{
+public class MarkdownRendererImpl implements MarkdownRenderer {
+	/** A line that starts with a bullet symbol. */
 	private static final Pattern BULLET = Pattern.compile("^[•●▪◦‣∙·\\-*–]\\s+(.*)$");
+
+	/** A line that starts with a number followed by a dot or a parenthesis. */
 	private static final Pattern NUMBERED = Pattern.compile("^(\\d{1,3})[.)]\\s+(.*)$");
-	private static final Pattern PAGE_NUMBER = Pattern.compile("^(p[aá]g(ina)?\\.?\\s*)?\\d{1,4}(\\s*(/|de)\\s*\\d{1,4})?$",
+
+	/** A line that only holds a page number, such as {@code 12} or {@code Página 3 de 10}. */
+	private static final Pattern PAGE_NUMBER = Pattern.compile(
+			"^(p[aá]g(ina)?\\.?\\s*)?\\d{1,4}(\\s*(/|de)\\s*\\d{1,4})?$",
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+	/** Longer lines are never headings. */
 	private static final int MAX_HEADING_LENGTH = 120;
 
 	/**
@@ -115,9 +122,15 @@ public class MarkdownRendererImpl implements MarkdownRenderer{
 			return 0;
 		}
 		float ratio = line.fontSize() / bodySize;
-		if (ratio >= 1.6f) return 1;
-		if (ratio >= 1.35f) return 2;
-		if (ratio >= 1.15f) return 3;
+		if (ratio >= 1.6f) {
+			return 1;
+		}
+		if (ratio >= 1.35f) {
+			return 2;
+		}
+		if (ratio >= 1.15f) {
+			return 3;
+		}
 		if (line.bold() && text.length() <= 80 && !text.endsWith(".") && !text.endsWith(",")) {
 			return 4;
 		}

@@ -61,7 +61,8 @@ public class PdfConversionServiceImpl implements PdfConversionService {
 
             PDPage page = new PDPage(rectA4);
             document.addPage(page);
-            PDImageXObject pdImage = PDImageXObject.createFromByteArray(document, inputPdfPath.getBytes(), inputPdfPath.getName());
+            PDImageXObject pdImage = PDImageXObject.createFromByteArray(
+                    document, inputPdfPath.getBytes(), inputPdfPath.getName());
             float imageWidth = (float) pdImage.getWidth();
             float imageHeight = (float) pdImage.getHeight();
 

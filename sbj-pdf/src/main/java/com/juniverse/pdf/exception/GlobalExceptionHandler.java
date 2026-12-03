@@ -66,7 +66,8 @@ public class GlobalExceptionHandler {
 		error.setProperty("status", ex.getStatusCode().value());
 		error.setProperty("trace", trace);
 		error.setProperty("message", ex.getMessage());
-		return ResponseEntity.status(ex.getStatusCode()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
+		return ResponseEntity.status(ex.getStatusCode())
+				.contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
 	}
 
 	/**
@@ -236,7 +237,8 @@ public class GlobalExceptionHandler {
 	}
 
 	/**
-	 * Translates a parameter with an invalid type or value (for example an unknown enum constant) into a 400 response.
+	 * Translates a parameter with an invalid type or value (for example an unknown enum constant)
+	 * into a 400 response.
 	 *
 	 * @param ex the type mismatch exception
 	 * @param request the current HTTP request
