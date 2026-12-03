@@ -7,23 +7,22 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Collections;
 import java.util.List;
 
 import com.juniverse.pdf.exception.ServiceException;
+import com.juniverse.pdf.utils.PdfLoaderUtil;
 import com.juniverse.pdf.utils.ValidatorUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.fdf.FDFDocument;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
 import org.apache.pdfbox.util.Matrix;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -44,26 +43,22 @@ public class PdfEditServiceImpl implements PdfEditService {
      * @param rotationAngle the rotation angle in degrees
      * @param startPage first page to rotate
      * @param endPage last page to rotate (inclusive)
-     * @throws ServiceException if the page range is invalid
+     * @throws ServiceException if the PDF cannot be read, the page range is invalid or the result cannot be written
      */
     @Override
     public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle, int startPage, int endPage) {
-        try (
-            PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
+        try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             ValidatorUtil.validatePages(startPage, endPage, document.getNumberOfPages());
             for (int i = 0; i < document.getNumberOfPages(); i++) {
                 PDPage page = document.getPage(i);
                 int currentPage = i + 1;
-                int currentRotation = page.getRotation();
                 if (currentPage >= startPage && currentPage <= endPage) {
-                    page.setRotation(currentRotation + rotationAngle);
-                } else {
-                    page.setRotation(currentRotation);
+                    page.setRotation(page.getRotation() + rotationAngle);
                 }
             }
             document.save(outputPdfPath);
         } catch (IOException ex) {
-            log.error("Error Rotate: ", ex);
+            throw writeError("Rotate", ex);
         }
     }
 
@@ -74,19 +69,17 @@ public class PdfEditServiceImpl implements PdfEditService {
      * @param inputPdfPath the source PDF
      * @param outputPdfPath the stream the result is written to
      * @param rotationAngle the rotation angle in degrees
+     * @throws ServiceException if the PDF cannot be read or the result cannot be written
      */
     @Override
     public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle) {
-        try (
-            PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
+        try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             for (PDPage page : document.getPages()) {
-                int currentRotation = page.getRotation();
-                page.setRotation(currentRotation + rotationAngle);
+                page.setRotation(page.getRotation() + rotationAngle);
             }
             document.save(outputPdfPath);
-
-		} catch (IOException ex) {
-            log.error("Error Rotate: ", ex);
+        } catch (IOException ex) {
+            throw writeError("Rotate", ex);
         }
     }
 
@@ -98,24 +91,19 @@ public class PdfEditServiceImpl implements PdfEditService {
      * @param outputPdfPath the stream the new PDF is written to
      * @param startPage first page to extract (1-based)
      * @param endPage last page to extract (inclusive)
+     * @throws ServiceException if the PDF cannot be read, the page range is invalid or the result cannot be written
      */
     @Override
     public void extractPages(MultipartFile inputPdfPath, OutputStream outputPdfPath, int startPage, int endPage) {
-        PDDocument newDocument;
-        try (PDDocument originalDocument = Loader.loadPDF(inputPdfPath.getBytes())) {
-            newDocument = new PDDocument();
-            int totalPages = originalDocument.getNumberOfPages();
-            ValidatorUtil.validatePages(startPage, endPage, totalPages);
+        try (PDDocument originalDocument = PdfLoaderUtil.load(inputPdfPath);
+                PDDocument newDocument = new PDDocument()) {
+            ValidatorUtil.validatePages(startPage, endPage, originalDocument.getNumberOfPages());
             for (int i = startPage - 1; i < endPage; i++) {
-                PDPage page = originalDocument.getPage(i);
-                newDocument.addPage(page);
+                newDocument.addPage(originalDocument.getPage(i));
             }
             newDocument.save(outputPdfPath);
-            newDocument.close();
-        } catch (ServiceException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            log.error("Error-ExtractPages: ", ex);
+        } catch (IOException ex) {
+            throw writeError("ExtractPages", ex);
         }
     }
 
@@ -125,6 +113,7 @@ public class PdfEditServiceImpl implements PdfEditService {
      *
      * @param pdfFiles the PDFs to merge, in order
      * @param outputPdfPath the stream the merged PDF is written to
+     * @throws ServiceException if a PDF cannot be read or the merged PDF cannot be written
      */
     @Override
     public void merge(MultipartFile[] pdfFiles, OutputStream outputPdfPath) {
@@ -137,6 +126,8 @@ public class PdfEditServiceImpl implements PdfEditService {
             pdfMerger.mergeDocuments(org.apache.pdfbox.io.IOUtils.createMemoryOnlyStreamCache());
         } catch (IOException ex) {
             log.error("Error Merge: ", ex);
+            throw new ServiceException(HttpStatus.BAD_REQUEST,
+                    "No se pudieron combinar los PDF; verifica que ninguno esté dañado o protegido con contraseña", ex);
         }
     }
 
@@ -146,11 +137,12 @@ public class PdfEditServiceImpl implements PdfEditService {
      *
      * @param inputPdfPath the PDF to split
      * @param maxSizePerDocument the maximum size of each document in bytes
-     * @return the resulting documents, or an empty list if the PDF cannot be read
+     * @return the resulting documents
+     * @throws ServiceException if the PDF cannot be read or a document cannot be written
      */
     @Override
     public List<FilesDTO> split(MultipartFile inputPdfPath, long maxSizePerDocument) {
-        try (PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
+        try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             long totalFileSize = inputPdfPath.getSize();
             log.debug("Total PDF file size: {} bytes", totalFileSize);
             int totalPages = document.getNumberOfPages();
@@ -160,8 +152,7 @@ public class PdfEditServiceImpl implements PdfEditService {
             log.debug("Pages per document: {}", pagesPerDocument);
             return splitPdf(document, pagesPerDocument);
         } catch (IOException ex) {
-            log.error("Error: ", ex);
-            return Collections.emptyList();
+            throw writeError("Split", ex);
         }
     }
 
@@ -179,26 +170,16 @@ public class PdfEditServiceImpl implements PdfEditService {
 
         List<FilesDTO> pdfs = new ArrayList<>();
         for (int i = 0; i < totalPages; i += pagesPerDocument) {
-            PDDocument newDocument = new PDDocument();
-
-            int startPage = i;
             int endPage = Math.min(i + pagesPerDocument, totalPages);
-
-            for (int j = startPage; j < endPage; j++) {
-                PDPage page = document.getPage(j);
-                newDocument.addPage(page);
-            }
-
             String outputFileName = "documento_parte_" + documentIndex + ".pdf";
-            try {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+            try (PDDocument newDocument = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                for (int j = i; j < endPage; j++) {
+                    newDocument.addPage(document.getPage(j));
+                }
                 newDocument.save(out);
                 log.info("Document created: {}", outputFileName);
-                newDocument.close();
-                byte[] bytes = out.toByteArray();
-                pdfs.add(new FilesDTO(outputFileName, Base64.getEncoder().encodeToString(bytes)));
-            } catch (IOException ex) {
-                log.error("Error: ", ex);
+                pdfs.add(new FilesDTO(outputFileName, Base64.getEncoder().encodeToString(out.toByteArray())));
             }
 
             documentIndex++;
@@ -215,11 +196,12 @@ public class PdfEditServiceImpl implements PdfEditService {
      * @param output the stream the result is written to
      * @param watermarkText the text to write
      * @param rotationAngle the angle of the text in degrees
-     * @throws IOException if the PDF cannot be read or written
+     * @throws IOException if the result cannot be written
+     * @throws ServiceException if the PDF cannot be read
      */
     @Override
     public void watermark(MultipartFile inputFile, OutputStream output, String watermarkText, int rotationAngle) throws IOException {
-        try (PDDocument document = Loader.loadPDF(inputFile.getBytes())) {
+        try (PDDocument document = PdfLoaderUtil.load(inputFile)) {
 
             for (PDPage page : document.getPages()) {
                 try (PDPageContentStream contentStream = new PDPageContentStream(document, page,
@@ -241,6 +223,18 @@ public class PdfEditServiceImpl implements PdfEditService {
             document.save(output);
             log.info("Watermark added successfully.");
         }
+    }
+
+    /**
+     * Logs and wraps a failure while processing or writing a PDF that was read correctly.
+     *
+     * @param operation the name of the operation, for the log
+     * @param cause the original exception
+     * @return the exception to throw
+     */
+    private static ServiceException writeError(String operation, IOException cause) {
+        log.error("Error {}: ", operation, cause);
+        return new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo generar el PDF", cause);
     }
 
 }

@@ -118,7 +118,7 @@ class PdfToMarkdownConverterImplTest {
     }
 
     @Test
-    void unreadablePdfPropagatesTheIoError() {
-        assertThrows(IOException.class, () -> converter.convert(pdfUpload(corruptPdf()), options(OcrMode.AUTO)));
+    void unreadablePdfIsABadRequest() {
+        assertThrows(ServiceException.class, () -> converter.convert(pdfUpload(corruptPdf()), options(OcrMode.AUTO)));
     }
 }

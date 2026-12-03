@@ -10,9 +10,10 @@ import java.util.Base64;
 import java.util.List;
 import javax.imageio.ImageIO;
 
+import com.juniverse.pdf.exception.ServiceException;
+import com.juniverse.pdf.utils.PdfLoaderUtil;
 import com.juniverse.pdf.utils.ValidatorUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -21,6 +22,7 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.tools.imageio.ImageIOUtil;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -38,6 +40,7 @@ public class PdfConversionServiceImpl implements PdfConversionService {
      *
      * @param inputPdfPath the image to convert
      * @param outputPdfPath the stream the PDF is written to
+     * @throws ServiceException if the image is invalid or the PDF cannot be written
      */
     @Override
     public void imageToPdf(MultipartFile inputPdfPath, OutputStream outputPdfPath) {
@@ -80,7 +83,8 @@ public class PdfConversionServiceImpl implements PdfConversionService {
             }
             document.save(outputPdfPath);
         } catch (IOException ex) {
-            log.error("Error: ", ex);
+            log.error("Error converting the image: ", ex);
+            throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo convertir la imagen a PDF", ex);
         }
     }
 
@@ -96,7 +100,7 @@ public class PdfConversionServiceImpl implements PdfConversionService {
     public List<FilesDTO> pdfToImage(MultipartFile inputFile, int dpi) throws IOException {
         List<FilesDTO> pdfs = new ArrayList<>();
         String extension = "jpg";
-        try (PDDocument document = Loader.loadPDF(inputFile.getBytes())) {
+        try (PDDocument document = PdfLoaderUtil.load(inputFile)) {
             PDFRenderer pdfRenderer = new PDFRenderer(document);
             for (int page = 0; page < document.getNumberOfPages(); ++page) {
                 ByteArrayOutputStream output = new ByteArrayOutputStream();

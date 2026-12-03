@@ -187,4 +187,64 @@ class GlobalExceptionHandlerTest {
         assertEquals("Valor no válido para el parámetro: angle", response.getBody().getDetail());
         assertEquals("valor no válido 'DEGREE_1'", errorsOf(response.getBody()).get("angle"));
     }
+
+    @Test
+    void methodNotAllowedKeepsItsStatusAndAllowHeader() {
+        var ex = new org.springframework.web.HttpRequestMethodNotSupportedException("GET", List.of("POST"));
+
+        ResponseEntity<ProblemDetail> response = handler.handleFrameworkError(ex, request);
+
+        assertCommon(response, HttpStatus.METHOD_NOT_ALLOWED);
+        assertEquals(List.of("POST"), response.getHeaders().getAllow().stream().map(Object::toString).toList());
+    }
+
+    @Test
+    void unsupportedMediaTypeKeepsItsStatus() {
+        var ex = new org.springframework.web.HttpMediaTypeNotSupportedException(
+                org.springframework.http.MediaType.TEXT_PLAIN,
+                List.of(org.springframework.http.MediaType.MULTIPART_FORM_DATA));
+
+        ResponseEntity<ProblemDetail> response = handler.handleFrameworkError(ex, request);
+
+        assertCommon(response, HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    @Test
+    void unknownResourceIsA404() {
+        var ex = new org.springframework.web.servlet.resource.NoResourceFoundException(
+                org.springframework.http.HttpMethod.GET, "/nope", "nope");
+
+        assertCommon(handler.handleFrameworkError(ex, request), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void uploadAboveTheLimitIsA413() {
+        ResponseEntity<ProblemDetail> response = handler.handleMaxUploadSize(
+                new org.springframework.web.multipart.MaxUploadSizeExceededException(100), request);
+
+        assertCommon(response, HttpStatus.CONTENT_TOO_LARGE);
+        assertEquals("El archivo supera el tamaño máximo permitido", response.getBody().getDetail());
+    }
+
+    @Test
+    void errorResponsesUseTheProblemJsonContentType() {
+        var serviceError = handler.handleServiceException(new ServiceException(HttpStatus.BAD_REQUEST, "x"), request);
+        var serverError = handler.handleException(new IllegalStateException("boom"), request);
+        var validationError = handler.handleMissingParameter(
+                new MissingServletRequestParameterException("angle", "String"), request);
+
+        for (ResponseEntity<ProblemDetail> response : List.of(serviceError, serverError, validationError)) {
+            assertEquals(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON,
+                    response.getHeaders().getContentType());
+        }
+    }
+
+    @Test
+    void aServerSideServiceExceptionKeepsItsStatus() {
+        ResponseEntity<ProblemDetail> response = handler.handleServiceException(
+                new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "no se pudo", new java.io.IOException("io")), request);
+
+        assertCommon(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        assertEquals("no se pudo", response.getBody().getDetail());
+    }
 }

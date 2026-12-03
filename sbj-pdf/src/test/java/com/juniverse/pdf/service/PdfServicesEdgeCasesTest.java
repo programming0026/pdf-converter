@@ -20,6 +20,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -34,6 +35,11 @@ class PdfServicesEdgeCasesTest {
     private final PdfConversionService conversion = new PdfConversionServiceImpl();
     private final PdfSecurityService security = new PdfSecurityServiceImpl();
     private final PdfOptimizeService optimize = new PdfOptimizeServiceImpl();
+
+    private static void assertBadRequest(org.junit.jupiter.api.function.Executable action) {
+        ServiceException ex = assertThrows(ServiceException.class, action);
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
 
     private static PDDocument open(ByteArrayOutputStream out) throws IOException {
         return Loader.loadPDF(out.toByteArray());
@@ -62,10 +68,10 @@ class PdfServicesEdgeCasesTest {
     }
 
     @Test
-    void rotateSwallowsUnreadableDocuments() {
+    void rotateRejectsUnreadableDocuments() {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        edit.rotate(pdfUpload(corruptPdf()), out, 90);
-        edit.rotate(pdfUpload(corruptPdf()), out, 90, 1, 1);
+        assertBadRequest(() -> edit.rotate(pdfUpload(corruptPdf()), out, 90));
+        assertBadRequest(() -> edit.rotate(pdfUpload(corruptPdf()), out, 90, 1, 1));
         assertEquals(0, out.size());
     }
 
@@ -77,22 +83,19 @@ class PdfServicesEdgeCasesTest {
     }
 
     @Test
-    void extractPagesSwallowsUnreadableDocuments() {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        edit.extractPages(pdfUpload(corruptPdf()), out, 1, 1);
-        assertEquals(0, out.size());
+    void extractPagesRejectsUnreadableDocuments() {
+        assertBadRequest(() -> edit.extractPages(pdfUpload(corruptPdf()), new ByteArrayOutputStream(), 1, 1));
     }
 
     @Test
-    void mergeSwallowsUnreadableDocuments() {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        edit.merge(new org.springframework.web.multipart.MultipartFile[] {pdfUpload(corruptPdf())}, out);
-        assertEquals(0, out.size());
+    void mergeRejectsUnreadableDocuments() {
+        MultipartFile[] files = {pdfUpload(corruptPdf())};
+        assertBadRequest(() -> edit.merge(files, new ByteArrayOutputStream()));
     }
 
     @Test
-    void splitReturnsEmptyListForUnreadableDocuments() {
-        assertTrue(edit.split(pdfUpload(corruptPdf()), 1024).isEmpty());
+    void splitRejectsUnreadableDocuments() {
+        assertBadRequest(() -> edit.split(pdfUpload(corruptPdf()), 1024));
     }
 
     @Test
@@ -103,17 +106,16 @@ class PdfServicesEdgeCasesTest {
     }
 
     @Test
-    void watermarkFailsOnUnreadableDocuments() {
-        assertThrows(IOException.class,
-                () -> edit.watermark(pdfUpload(corruptPdf()), new ByteArrayOutputStream(), "X", 0));
+    void watermarkRejectsUnreadableDocuments() {
+        assertBadRequest(() -> edit.watermark(pdfUpload(corruptPdf()), new ByteArrayOutputStream(), "X", 0));
     }
 
     // ---- text ----
 
     @Test
-    void extractTextReturnsEmptyStringForUnreadableDocuments() {
-        assertEquals("", text.extractText(pdfUpload(corruptPdf())));
-        assertEquals("", text.extractText(pdfUpload(corruptPdf()), 1, 1));
+    void extractTextRejectsUnreadableDocuments() {
+        assertBadRequest(() -> text.extractText(pdfUpload(corruptPdf())));
+        assertBadRequest(() -> text.extractText(pdfUpload(corruptPdf()), 1, 1));
     }
 
     // ---- conversion ----
@@ -150,8 +152,8 @@ class PdfServicesEdgeCasesTest {
     }
 
     @Test
-    void pdfToImageFailsOnUnreadableDocuments() {
-        assertThrows(IOException.class, () -> conversion.pdfToImage(pdfUpload(corruptPdf()), 72));
+    void pdfToImageRejectsUnreadableDocuments() {
+        assertBadRequest(() -> conversion.pdfToImage(pdfUpload(corruptPdf()), 72));
     }
 
     // ---- security ----
@@ -177,11 +179,23 @@ class PdfServicesEdgeCasesTest {
     }
 
     @Test
-    void removePasswordWithAWrongPasswordWritesNothing() throws IOException {
+    void removePasswordWithAWrongPasswordIsABadRequest() throws IOException {
         byte[] encrypted = encrypt(pdf(1), "owner", "secret", new AccessPermission());
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        security.removePassword(pdfUpload(encrypted), out, "wrong");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> security.removePassword(pdfUpload(encrypted), out, "wrong"));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getMessage().contains("contraseña"));
         assertEquals(0, out.size());
+    }
+
+    @Test
+    void aPasswordProtectedPdfIsRejectedByEndpointsThatDoNotAskForAPassword() throws IOException {
+        byte[] encrypted = encrypt(pdf(1), "owner", "secret", new AccessPermission());
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> text.extractText(pdfUpload(encrypted)));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getMessage().contains("contraseña"));
     }
 
     // ---- optimize ----
@@ -196,9 +210,7 @@ class PdfServicesEdgeCasesTest {
     }
 
     @Test
-    void compressSwallowsUnreadableDocuments() {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        optimize.compress(pdfUpload(corruptPdf()), out);
-        assertEquals(0, out.size());
+    void compressRejectsUnreadableDocuments() {
+        assertBadRequest(() -> optimize.compress(pdfUpload(corruptPdf()), new ByteArrayOutputStream()));
     }
 }

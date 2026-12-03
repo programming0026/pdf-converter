@@ -2,11 +2,13 @@ package com.juniverse.pdf.service;
 
 import java.io.IOException;
 
+import com.juniverse.pdf.exception.ServiceException;
+import com.juniverse.pdf.utils.PdfLoaderUtil;
 import com.juniverse.pdf.utils.ValidatorUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -27,15 +29,11 @@ public class PdfTextServiceImpl implements PdfTextService {
      */
     @Override
     public String extractText(MultipartFile inputPdfPath) {
-        String text = "";
-        try (PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
-            PDFTextStripper pdfStripper = new PDFTextStripper();
-            text = pdfStripper.getText(document);
-            log.debug("Text: {}", text);
+        try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
+            return new PDFTextStripper().getText(document);
         } catch (IOException ex) {
-            log.error("Error: ", ex);
+            throw readError(ex);
         }
-        return text;
     }
 
 
@@ -49,18 +47,27 @@ public class PdfTextServiceImpl implements PdfTextService {
      */
     @Override
     public String extractText(MultipartFile inputPdfPath, int startPage, int endPage) {
-        String text = "";
-        try (PDDocument document = Loader.loadPDF(inputPdfPath.getBytes())) {
+        try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             int totalPages = document.getNumberOfPages();
             ValidatorUtil.validatePages(startPage,endPage,totalPages);
             PDFTextStripper pdfStripper = new PDFTextStripper();
             pdfStripper.setStartPage(startPage);
             pdfStripper.setEndPage(endPage);
-            text = pdfStripper.getText(document);
+            return pdfStripper.getText(document);
         } catch (IOException ex) {
-            log.error("Error: ", ex);
+            throw readError(ex);
         }
-        return text;
+    }
+
+    /**
+     * Logs and wraps a failure while extracting the text of a PDF that was read correctly.
+     *
+     * @param cause the original exception
+     * @return the exception to throw
+     */
+    private static ServiceException readError(IOException cause) {
+        log.error("Error extracting text: ", cause);
+        return new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo extraer el texto del PDF", cause);
     }
 
 }

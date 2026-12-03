@@ -1,17 +1,19 @@
 package com.juniverse.pdf.service;
 
+import com.juniverse.pdf.exception.ServiceException;
+import com.juniverse.pdf.utils.PdfLoaderUtil;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import javax.imageio.ImageIO;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPageTree;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -29,10 +31,11 @@ public class PdfOptimizeServiceImpl implements PdfOptimizeService {
      *
      * @param inputFile the PDF to compress
      * @param outputFile the stream the compressed PDF is written to
+     * @throws ServiceException if the PDF cannot be read or the result cannot be written
      */
     @Override
     public void compress(MultipartFile inputFile, OutputStream outputFile) {
-        try (PDDocument document = Loader.loadPDF(inputFile.getBytes())) {
+        try (PDDocument document = PdfLoaderUtil.load(inputFile)) {
             PDPageTree pages = document.getDocumentCatalog().getPages();
             for (var page : pages) {
                 PDResources resources = page.getResources();
@@ -54,7 +57,8 @@ public class PdfOptimizeServiceImpl implements PdfOptimizeService {
             document.save(outputFile);
             log.info("Compressed PDF saved");
         } catch (IOException ex) {
-            log.error("Error: ", ex);
+            log.error("Error compressing PDF: ", ex);
+            throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo comprimir el PDF", ex);
         }
     }
 

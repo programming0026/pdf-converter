@@ -7,6 +7,7 @@ import com.juniverse.pdf.dto.ResponseDTO;
 import com.juniverse.pdf.dto.TextLineDTO;
 import com.juniverse.pdf.exception.ServiceException;
 import com.juniverse.pdf.enums.OcrMode;
+import com.juniverse.pdf.utils.PdfLoaderUtil;
 import com.juniverse.pdf.utils.ValidatorUtil;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,7 +16,6 @@ import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.apache.pdfbox.Loader;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.awt.image.BufferedImage;
@@ -44,7 +44,7 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	 */
 	@Override
 	public ResponseDTO<ConversionResultDTO> convert(MultipartFile file, ConversionOptionsDTO options) throws IOException {
-		try (PDDocument document = Loader.loadPDF(file.getBytes())){
+		try (PDDocument document = PdfLoaderUtil.load(file)){
 			return convert(document, options);
 		}
 	}

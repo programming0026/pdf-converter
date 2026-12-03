@@ -6,8 +6,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -44,7 +52,11 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request) {
 
 		String trace = getTrace();
-		log.error("ServiceException: {}", ex.getMessage());
+		if (ex.getStatusCode().is5xxServerError()) {
+			log.error("ServiceException: {}", ex.getMessage(), ex);
+		} else {
+			log.warn("ServiceException: {}", ex.getMessage());
+		}
 
 		ProblemDetail error = ProblemDetail.forStatusAndDetail(
 				ex.getStatusCode(), ex.getMessage());
@@ -54,7 +66,68 @@ public class GlobalExceptionHandler {
 		error.setProperty("status", ex.getStatusCode().value());
 		error.setProperty("trace", trace);
 		error.setProperty("message", ex.getMessage());
-		return ResponseEntity.status(ex.getStatusCode()).body(error);
+		return ResponseEntity.status(ex.getStatusCode()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
+	}
+
+	/**
+	 * Translates the standard Spring MVC errors that carry their own status (405 method not allowed,
+	 * 415 unsupported media type, 406 not acceptable, 404 not found) so they are not reported as 500.
+	 *
+	 * @param ex the Spring MVC exception, which always implements {@link ErrorResponse}
+	 * @param request the current HTTP request
+	 * @return the error response, with the headers the exception requires (for example {@code Allow})
+	 */
+	@ExceptionHandler({HttpRequestMethodNotSupportedException.class, HttpMediaTypeNotSupportedException.class,
+			HttpMediaTypeNotAcceptableException.class, NoResourceFoundException.class})
+	public ResponseEntity<ProblemDetail> handleFrameworkError(
+			Exception ex,
+			HttpServletRequest request) {
+
+		ErrorResponse errorResponse = (ErrorResponse) ex;
+		log.warn("{}: {}", ex.getClass().getSimpleName(), ex.getMessage());
+		ResponseEntity<ProblemDetail> response = problem(errorResponse.getStatusCode(),
+				errorResponse.getBody().getDetail(), request);
+		return ResponseEntity.status(response.getStatusCode())
+				.headers(errorResponse.getHeaders())
+				.contentType(MediaType.APPLICATION_PROBLEM_JSON)
+				.body(response.getBody());
+	}
+
+	/**
+	 * Translates an upload that exceeds the configured multipart limit into a 413 response.
+	 *
+	 * @param ex the exception thrown by the multipart resolver
+	 * @param request the current HTTP request
+	 * @return the error response
+	 */
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<ProblemDetail> handleMaxUploadSize(
+			MaxUploadSizeExceededException ex,
+			HttpServletRequest request) {
+
+		log.warn("Upload too large: {}", ex.getMessage());
+		return problem(HttpStatus.CONTENT_TOO_LARGE, "El archivo supera el tamaño máximo permitido", request);
+	}
+
+	/**
+	 * Builds a problem-detail response with the given status.
+	 *
+	 * @param status the HTTP status
+	 * @param message the message for the client
+	 * @param request the current HTTP request
+	 * @return the error response
+	 */
+	private ResponseEntity<ProblemDetail> problem(HttpStatusCode status, String message,
+			HttpServletRequest request) {
+
+		ProblemDetail error = ProblemDetail.forStatusAndDetail(status, message);
+		error.setTitle(HttpStatus.valueOf(status.value()).getReasonPhrase());
+		error.setType(URI.create(request.getRequestURI()));
+		error.setProperty("timestamp", LocalDateTime.now(ZoneOffset.UTC));
+		error.setProperty("status", status.value());
+		error.setProperty("trace", getTrace());
+		error.setProperty("message", message);
+		return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
 	}
 
 	/**
@@ -70,7 +143,7 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request) {
 
 		String trace = getTrace();
-		log.error("Unexpected error: {}", ex.getMessage());
+		log.error("Unexpected error: {}", ex.getMessage(), ex);
 
 		ProblemDetail error = ProblemDetail.forStatusAndDetail(
 				HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
@@ -80,7 +153,8 @@ public class GlobalExceptionHandler {
 		error.setProperty("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
 		error.setProperty("trace", trace);
 		error.setProperty("message", "Ocurrió un error interno del servidor");
-		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+				.contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
 	}
 	/**
 	 * Translates a failed validation of the controller parameters (annotations such as
@@ -197,7 +271,7 @@ public class GlobalExceptionHandler {
 		error.setProperty("trace", getTrace());
 		error.setProperty("message", message);
 		error.setProperty("errors", errors);
-		return ResponseEntity.badRequest().body(error);
+		return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
 	}
 
 	/**

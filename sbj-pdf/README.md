@@ -10,7 +10,7 @@ API REST en **Spring Boot 4 / Java 21** que procesa archivos PDF con [Apache PDF
 - Apache PDFBox 3.0.5 (+ `pdfbox-tools` 3.0.5)
 - Tess4J 5.13.0 (OCR con Tesseract)
 - Bean Validation (`spring-boot-starter-validation`) y Actuator (health)
-- springdoc-openapi 2.5.0 (Swagger UI)
+- springdoc-openapi 3.0.3 (Swagger UI)
 - Lombok
 - Maven
 
