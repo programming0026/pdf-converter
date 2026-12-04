@@ -171,45 +171,99 @@ public class PdfEditServiceImpl implements PdfEditService {
             log.debug("Number of documents needed: {}", numberOfDocuments);
             int pagesPerDocument = (int) Math.ceil((double) totalPages / numberOfDocuments);
             log.debug("Pages per document: {}", pagesPerDocument);
-            splitPdf(document, pagesPerDocument, out);
+            if (totalFileSize <= maxSizePerDocument) {
+                writeSinglePart(inputPdfPath, out);
+            } else {
+                splitPdf(document, pagesPerDocument, maxSizePerDocument, out);
+            }
         } catch (IOException ex) {
             throw writeError("Split", ex);
         }
     }
 
     /**
-     * Splits the PDF into documents with a fixed number of pages and writes each one to the ZIP archive as soon as
-     * it is ready.
+     * Splits the PDF into documents and writes each one to the ZIP archive as soon as it is ready. The number of
+     * pages is only a first estimate, because pages weigh differently: each document is measured once it is built,
+     * and it is rebuilt with fewer pages while it exceeds the limit. A single page that is bigger than the limit is
+     * written alone, since it cannot be divided.
      *
      * @param document the PDF to split
-     * @param pagesPerDocument the maximum number of pages in each document
+     * @param pagesPerDocument the number of pages to try in each document
+     * @param maxSizePerDocument the maximum size of each document in bytes
      * @param out the stream the ZIP archive is written to
      * @throws IOException if a document cannot be written
      */
-    private void splitPdf(PDDocument document, int pagesPerDocument, OutputStream out) throws IOException {
+    private void splitPdf(PDDocument document, int pagesPerDocument, long maxSizePerDocument, OutputStream out)
+            throws IOException {
         int totalPages = document.getNumberOfPages();
         int documentIndex = 1;
 
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
-            for (int i = 0; i < totalPages; i += pagesPerDocument) {
-                int endPage = Math.min(i + pagesPerDocument, totalPages);
-                String outputFileName = "documento_parte_" + documentIndex + ".pdf";
-
-                try (PDDocument newDocument = new PDDocument();
-                        ByteArrayOutputStream part = new ByteArrayOutputStream()) {
-                    for (int j = i; j < endPage; j++) {
-                        newDocument.addPage(document.getPage(j));
-                    }
-                    newDocument.save(part);
-                    zip.putNextEntry(new ZipEntry(outputFileName));
-                    part.writeTo(zip);
-                    zip.closeEntry();
-                    log.info("Document created: {}", outputFileName);
+            int firstPage = 0;
+            while (firstPage < totalPages) {
+                int pages = Math.min(pagesPerDocument, totalPages - firstPage);
+                byte[] part = extractPages(document, firstPage, pages);
+                while (part.length > maxSizePerDocument && pages > 1) {
+                    pages /= 2;
+                    part = extractPages(document, firstPage, pages);
                 }
-
+                if (part.length > maxSizePerDocument) {
+                    log.warn("Page {} alone takes {} bytes, more than the limit of {}", firstPage + 1, part.length,
+                            maxSizePerDocument);
+                }
+                writePart(zip, documentIndex, part);
+                firstPage += pages;
                 documentIndex++;
             }
         }
+    }
+
+    /**
+     * Builds a PDF with a range of pages of the document.
+     *
+     * @param document the source PDF
+     * @param firstPage index of the first page to copy (0-based)
+     * @param pages number of pages to copy
+     * @return the bytes of the new PDF
+     * @throws IOException if the new PDF cannot be written
+     */
+    private static byte[] extractPages(PDDocument document, int firstPage, int pages) throws IOException {
+        try (PDDocument part = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            for (int i = firstPage; i < firstPage + pages; i++) {
+                part.addPage(document.getPage(i));
+            }
+            part.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    /**
+     * Writes the uploaded PDF as the only document of the ZIP archive, because it already fits in the limit.
+     *
+     * @param inputPdfPath the uploaded PDF
+     * @param out the stream the ZIP archive is written to
+     * @throws IOException if the archive cannot be written
+     */
+    private void writeSinglePart(MultipartFile inputPdfPath, OutputStream out) throws IOException {
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            writePart(zip, 1, inputPdfPath.getBytes());
+        }
+    }
+
+    /**
+     * Adds a document to the ZIP archive.
+     *
+     * @param zip the archive
+     * @param index the number of the document, starting at 1
+     * @param content the bytes of the document
+     * @throws IOException if the entry cannot be written
+     */
+    private void writePart(ZipOutputStream zip, int index, byte[] content) throws IOException {
+        String name = "documento_parte_" + index + ".pdf";
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(content);
+        zip.closeEntry();
+        log.info("Document created: {}", name);
     }
 
 

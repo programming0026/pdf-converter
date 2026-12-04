@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Random;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import javax.imageio.ImageIO;
@@ -18,6 +19,7 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.springframework.mock.web.MockMultipartFile;
@@ -39,6 +41,76 @@ public final class PdfTestUtil {
             content[i] = new PdfLineDTO[] {PdfLineDTO.body("Page " + (i + 1), 700)};
         }
         return pdfWithLines(content);
+    }
+
+    /** Creates a PDF with one page that shows a big photo-like image (smooth with slight noise), which JPEG makes much smaller. */
+    public static byte[] pdfWithPhoto() throws IOException {
+        Random noise = new Random(3);
+        BufferedImage photo = new BufferedImage(800, 600, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < photo.getHeight(); y++) {
+            for (int x = 0; x < photo.getWidth(); x++) {
+                int red = Math.min(255, x * 240 / photo.getWidth() + noise.nextInt(16));
+                int green = Math.min(255, y * 240 / photo.getHeight() + noise.nextInt(16));
+                int blue = 100 + noise.nextInt(16);
+                photo.setRGB(x, y, (red << 16) | (green << 8) | blue);
+            }
+        }
+        return pdfWithImage(photo);
+    }
+
+    /** Creates a PDF with one page that shows an image with semi-transparent pixels (it has a soft mask). */
+    public static byte[] pdfWithTransparentImage() throws IOException {
+        BufferedImage logo = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < logo.getHeight(); y++) {
+            for (int x = 0; x < logo.getWidth(); x++) {
+                logo.setRGB(x, y, x < logo.getWidth() / 2 ? 0x00000000 : 0xFFC81E1E);
+            }
+        }
+        return pdfWithImage(logo);
+    }
+
+    /**
+     * Creates a PDF where each argument is a page: a heavy page shows an image of random pixels, which hardly
+     * compresses, and a light page only has a line of text.
+     */
+    public static byte[] pdfWithPagesOfDifferentWeight(boolean... heavy) throws IOException {
+        Random random = new Random(7);
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            for (boolean isHeavy : heavy) {
+                PDPage page = new PDPage();
+                doc.addPage(page);
+                try (PDPageContentStream content = new PDPageContentStream(doc, page)) {
+                    content.beginText();
+                    content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                    content.newLineAtOffset(50, 700);
+                    content.showText(isHeavy ? "heavy" : "light");
+                    content.endText();
+                    if (isHeavy) {
+                        BufferedImage noise = new BufferedImage(160, 160, BufferedImage.TYPE_INT_RGB);
+                        for (int y = 0; y < 160; y++) {
+                            for (int x = 0; x < 160; x++) {
+                                noise.setRGB(x, y, random.nextInt(0xFFFFFF));
+                            }
+                        }
+                        content.drawImage(LosslessFactory.createFromImage(doc, noise), 50, 400, 160, 160);
+                    }
+                }
+            }
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static byte[] pdfWithImage(BufferedImage image) throws IOException {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(doc, page)) {
+                content.drawImage(LosslessFactory.createFromImage(doc, image), 50, 50, 300, 300);
+            }
+            doc.save(out);
+            return out.toByteArray();
+        }
     }
 
     /** Creates a PDF with one blank page of the given size, in points. */

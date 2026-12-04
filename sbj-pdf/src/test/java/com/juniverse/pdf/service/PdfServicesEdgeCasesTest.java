@@ -5,10 +5,15 @@ import static com.juniverse.pdf.utils.PdfTestUtil.encrypt;
 import static com.juniverse.pdf.utils.PdfTestUtil.pdf;
 import static com.juniverse.pdf.utils.PdfTestUtil.pdfUpload;
 import static com.juniverse.pdf.utils.PdfTestUtil.pdfWithImage;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdfWithTransparentImage;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdfWithPhoto;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdfWithPagesOfDifferentWeight;
 import static com.juniverse.pdf.utils.PdfTestUtil.png;
 import static com.juniverse.pdf.utils.PdfTestUtil.upload;
 import static com.juniverse.pdf.utils.PdfTestUtil.unzip;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,7 +22,10 @@ import com.juniverse.pdf.exception.ServiceException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.junit.jupiter.api.Test;
@@ -227,6 +235,76 @@ class PdfServicesEdgeCasesTest {
         try (PDDocument doc = open(out)) {
             assertEquals(1, doc.getNumberOfPages());
         }
+    }
+
+    @Test
+    void compressMakesPhotosMuchSmaller() throws IOException {
+        byte[] original = pdfWithPhoto();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        optimize.compress(pdfUpload(original), out);
+
+        assertTrue(out.size() < original.length / 2, out.size() + " bytes from " + original.length);
+    }
+
+    @Test
+    void compressKeepsTheTransparencyOfImages() throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        optimize.compress(pdfUpload(pdfWithTransparentImage()), out);
+
+        try (PDDocument doc = open(out)) {
+            PDResources resources = doc.getPage(0).getResources();
+            PDImageXObject image = (PDImageXObject) resources.getXObject(resources.getXObjectNames().iterator().next());
+            assertNotNull(image.getSoftMask(), "the soft mask must survive; JPEG cannot hold it");
+            assertEquals("png", image.getSuffix(), "the image must not become a JPEG");
+        }
+    }
+
+    @Test
+    void compressDoesNotReplaceAnImageWithABiggerOne() throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        optimize.compress(pdfUpload(pdfWithImage()), out);
+
+        try (PDDocument doc = open(out)) {
+            PDResources resources = doc.getPage(0).getResources();
+            PDImageXObject image = (PDImageXObject) resources.getXObject(resources.getXObjectNames().iterator().next());
+            assertEquals("png", image.getSuffix(), "a flat 20x20 image is smaller as Flate than as JPEG");
+        }
+    }
+
+    @Test
+    void splitKeepsEveryDocumentWithinTheLimitEvenWhenPagesWeighDifferently() throws IOException {
+        byte[] pdf = pdfWithPagesOfDifferentWeight(false, false, false, false, true, true);
+        long limit = pdf.length * 2 / 3;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        edit.split(pdfUpload(pdf), limit, out);
+
+        Map<String, byte[]> parts = unzip(out.toByteArray());
+        int pages = 0;
+        for (Map.Entry<String, byte[]> part : parts.entrySet()) {
+            assertTrue(part.getValue().length <= limit, part.getKey() + " takes " + part.getValue().length
+                    + " bytes, limit " + limit);
+            try (PDDocument doc = Loader.loadPDF(part.getValue())) {
+                pages += doc.getNumberOfPages();
+            }
+        }
+        assertEquals(6, pages, "no page may be lost");
+        assertTrue(parts.size() > 1);
+    }
+
+    @Test
+    void splitDeliversTheOriginalFileWhenItAlreadyFits() throws IOException {
+        byte[] pdf = pdf(3);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        edit.split(pdfUpload(pdf), pdf.length, out);
+
+        Map<String, byte[]> parts = unzip(out.toByteArray());
+        assertEquals(List.of("documento_parte_1.pdf"), List.copyOf(parts.keySet()));
+        assertArrayEquals(pdf, parts.get("documento_parte_1.pdf"));
     }
 
     @Test
