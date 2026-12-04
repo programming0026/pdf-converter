@@ -10,9 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.juniverse.pdf.exception.ServiceException;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -57,6 +60,27 @@ class PdfLoaderUtilTest {
         assertEquals(HttpStatus.BAD_REQUEST, missing.getStatusCode());
         assertEquals(HttpStatus.BAD_REQUEST, wrong.getStatusCode());
         assertTrue(wrong.getMessage().contains("contraseña"));
+    }
+
+    @Test
+    void loadsAPdfFromAFile(@TempDir Path dir) throws IOException {
+        Path file = Files.write(dir.resolve("a.pdf"), pdf(2));
+
+        try (PDDocument document = PdfLoaderUtil.load(file)) {
+            assertEquals(2, document.getNumberOfPages());
+        }
+    }
+
+    @Test
+    void unreadableOrProtectedFilesAreABadRequest(@TempDir Path dir) throws IOException {
+        Path corrupt = Files.write(dir.resolve("corrupt.pdf"), corruptPdf());
+        Path locked = Files.write(dir.resolve("locked.pdf"),
+                encrypt(pdf(1), "owner", "user", new AccessPermission()));
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ServiceException.class,
+                () -> PdfLoaderUtil.load(corrupt)).getStatusCode());
+        assertTrue(assertThrows(ServiceException.class, () -> PdfLoaderUtil.load(locked))
+                .getMessage().contains("contraseña"));
     }
 
     @Test

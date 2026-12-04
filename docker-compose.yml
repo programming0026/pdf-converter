@@ -8,7 +8,7 @@ services:
       - "9097:9097"
     environment:
       # JVM
-      MAX_RAM_PERCENTAGE: ${MAX_RAM_PERCENTAGE:-70}
+      MAX_RAM_PERCENTAGE: ${MAX_RAM_PERCENTAGE:-50}
       SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-30s}
       # CORS: origenes del frontend (en local, Vite en 5173 y el contenedor en 3003)
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3003}

@@ -29,10 +29,14 @@ import com.juniverse.pdf.enums.OcrMode;
 import com.juniverse.pdf.exception.ServiceException;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests of {@link PdfToMarkdownConverterImpl}.
@@ -146,6 +150,28 @@ class PdfToMarkdownConverterImplTest {
         byte[] locked = encrypt(textAndBlankPage(), "owner", "", permission);
 
         assertThrows(ServiceException.class, () -> converter.convert(pdfUpload(locked), options(OcrMode.AUTO)));
+    }
+
+    @Test
+    void convertsAFileAndReportsTheProgressOfEachPage(@TempDir Path dir) throws IOException {
+        Path file = Files.write(dir.resolve("a.pdf"), pdf(3));
+        List<String> progress = new ArrayList<>();
+
+        ConversionResultDTO result = converter.convert(file, options(OcrMode.NEVER),
+                (done, total) -> progress.add(done + "/" + total));
+
+        assertEquals(3, result.pageCount());
+        assertEquals(List.of("0/3", "1/3", "2/3", "3/3"), progress);
+    }
+
+    @Test
+    void aFileWithTooManyPagesOrDamagedIsRejected(@TempDir Path dir) throws IOException {
+        Path long4 = Files.write(dir.resolve("long.pdf"), pdf(4));
+        Path corrupt = Files.write(dir.resolve("corrupt.pdf"), corruptPdf());
+
+        assertThrows(ServiceException.class, () -> converter.convert(long4, options(OcrMode.NEVER), (d, t) -> { }));
+        assertThrows(ServiceException.class,
+                () -> converter.convert(corrupt, options(OcrMode.NEVER), (d, t) -> { }));
     }
 
     @Test

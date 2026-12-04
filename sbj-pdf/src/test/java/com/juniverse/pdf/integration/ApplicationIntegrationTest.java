@@ -205,7 +205,7 @@ class ApplicationIntegrationTest {
     }
 
     @Test
-    void corsPreflightAllowsPostAndRejectsOtherMethods() throws Exception {
+    void corsPreflightAllowsTheApiMethodsAndRejectsOthers() throws Exception {
         mvc.perform(options("/pdf/rotate")
                         .header("Origin", "http://localhost:5173")
                         .header("Access-Control-Request-Method", "POST"))
@@ -215,7 +215,7 @@ class ApplicationIntegrationTest {
 
         mvc.perform(options("/pdf/rotate")
                         .header("Origin", "http://localhost:5173")
-                        .header("Access-Control-Request-Method", "DELETE"))
+                        .header("Access-Control-Request-Method", "PUT"))
                 .andExpect(status().isForbidden());
     }
 

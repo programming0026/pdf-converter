@@ -11,10 +11,10 @@ echo "TZ            <$TZ>"
 echo "NOW           <$NOW>"
 echo "NETTY_TMP     <$NETTY_TMP>"
 echo "SECURITY_OPT  <$SECURITY_OPT>"
-echo "MAX_RAM_PCT   <${MAX_RAM_PERCENTAGE:-70}>"
+echo "MAX_RAM_PCT   <${MAX_RAM_PERCENTAGE:-50}>"
 echo "JAVA_OPTS     <$JAVA_OPTS>"
 echo
 
-MEMORY_OPT="-XX:MaxRAMPercentage=${MAX_RAM_PERCENTAGE:-70}"
+MEMORY_OPT="-XX:MaxRAMPercentage=${MAX_RAM_PERCENTAGE:-50}"
 
 exec java $SECURITY_OPT $NETTY_TMP $MEMORY_OPT $JAVA_OPTS -jar /workspace/app.jar

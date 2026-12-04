@@ -21,8 +21,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * @author Java Universe
@@ -55,7 +57,27 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	public ResponseDTO<ConversionResultDTO> convert(MultipartFile file, ConversionOptionsDTO options)
 			throws IOException {
 		try (PDDocument document = PdfLoaderUtil.load(file)){
-			return convert(document, options);
+			return convert(document, options, (done, total) -> { });
+		}
+	}
+
+	/**
+	 * Loads the PDF from a file and converts it into Markdown, reporting the progress after each page.
+	 *
+	 * @param pdf the PDF file
+	 * @param options the conversion options
+	 * @param progress receives the number of pages done and the total
+	 * @return the Markdown with the page count and the pages that needed OCR
+	 * @throws ServiceException if the PDF cannot be read or converted
+	 */
+	@Override
+	public ConversionResultDTO convert(Path pdf, ConversionOptionsDTO options,
+			BiConsumer<Integer, Integer> progress) {
+		try (PDDocument document = PdfLoaderUtil.load(pdf)) {
+			return convert(document, options, progress).getContent();
+		} catch (IOException ex) {
+			log.error("Error converting the PDF to Markdown: ", ex);
+			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo convertir el PDF", ex);
 		}
 	}
 
@@ -64,11 +86,12 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	 *
 	 * @param document the loaded PDF
 	 * @param options the conversion options
+	 * @param progress receives the number of pages done and the total
 	 * @return the Markdown with the page count and the pages that needed OCR
 	 * @throws IOException if a page cannot be read or rendered
 	 */
-	private ResponseDTO<ConversionResultDTO> convert(PDDocument document, ConversionOptionsDTO options)
-			throws IOException {
+	private ResponseDTO<ConversionResultDTO> convert(PDDocument document, ConversionOptionsDTO options,
+			BiConsumer<Integer, Integer> progress) throws IOException {
 		ValidatorUtil.validateDocument(document);
 		ValidatorUtil.validatePageCount(document, heavyWorkPropertiesDTO.maxPages());
 
@@ -81,6 +104,7 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 				? options.ocrLanguage()
 				: ocrPropertiesDTO.language();
 
+		progress.accept(0, pageCount);
 		for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
 			if (Thread.currentThread().isInterrupted()) {
 				throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
@@ -98,6 +122,7 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 				ocrPages.add(pageNumber);
 			}
 			allLines.addAll(pageLines);
+			progress.accept(pageNumber, pageCount);
 		}
 
 		String markdown = markdownRenderer.render(allLines, options);

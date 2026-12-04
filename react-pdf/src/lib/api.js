@@ -31,6 +31,61 @@ function filenameFromDisposition(disposition, fallback) {
   return match ? match[1] : fallback;
 }
 
+const JOBS_PATH = "/converter/pdf-to-markdown/jobs";
+const POLL_INTERVAL_MS = 3000;
+const MAX_POLL_FAILURES = 3;
+
+/** Waits, giving up as soon as the signal is aborted. */
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("Cancelled", "AbortError"));
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException("Cancelled", "AbortError"));
+      },
+      { once: true }
+    );
+  });
+}
+
+/** Polls a Markdown job until it is done, reports its progress and downloads the result. */
+async function waitForMarkdown(jobId, onProgress, signal) {
+  let failures = 0;
+  for (;;) {
+    await sleep(POLL_INTERVAL_MS, signal);
+    let job;
+    try {
+      job = (await client.get(`${JOBS_PATH}/${jobId}`, { signal })).data;
+      failures = 0;
+    } catch (err) {
+      // A few network failures in a row are tolerated; a 404 means the job expired
+      if (signal?.aborted || err?.response?.status === 404 || ++failures >= MAX_POLL_FAILURES) throw err;
+      continue;
+    }
+    if (job.status === "FAILED") {
+      throw { response: { status: 500, data: { message: job.error || "No se pudo convertir el PDF." } } };
+    }
+    if (job.status === "DONE") {
+      const res = await client.get(`${JOBS_PATH}/${jobId}/result`, { responseType: "blob", signal });
+      return {
+        blob: res.data,
+        filename: filenameFromDisposition(res.headers["content-disposition"], "resultado.md"),
+        contentType: res.headers["content-type"],
+      };
+    }
+    if (onProgress) {
+      const total = job.totalPages;
+      const label = job.status === "QUEUED" || !total
+        ? "En cola…"
+        : `Convirtiendo la página ${Math.min(job.processedPages + 1, total)} de ${total}…`;
+      onProgress(total ? Math.round((job.processedPages * 100) / total) : 0, label);
+    }
+  }
+}
+
 /**
  * Runs a multipart POST against the API.
  * responseType 'blob' downloads a file, 'json' parses a ResponseDTO payload.
@@ -173,7 +228,12 @@ export const pdfApi = {
     });
   },
 
-  pdfToMarkdown: ({ file, pageSeparators, removePageNumbers, ocr, lang }, onProgress) => {
+  /**
+   * Converts a PDF into Markdown as a background job: the PDF is uploaded, the job is polled until it finishes and
+   * then the result is downloaded. A long OCR therefore never keeps a single request open.
+   * Aborting the signal cancels the job in the server.
+   */
+  pdfToMarkdown: async ({ file, pageSeparators, removePageNumbers, ocr, lang }, onProgress, signal) => {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("pageSeparators", pageSeparators);
@@ -181,12 +241,21 @@ export const pdfApi = {
     // Omitted when empty so the server falls back to its configured defaults
     if (ocr) formData.append("ocr", ocr);
     if (lang && lang.trim()) formData.append("lang", lang.trim());
-    return request({
-      path: "/converter/pdf-to-markdown",
-      formData,
-      responseType: "blob",
-      onProgress,
+
+    const { data } = await client.post(JOBS_PATH, formData, {
+      signal,
+      onUploadProgress: (evt) => {
+        if (onProgress && evt.total) onProgress(Math.round((evt.loaded * 100) / evt.total), "Subiendo el archivo…");
+      },
     });
+    const jobId = data.jobId;
+    try {
+      return await waitForMarkdown(jobId, onProgress, signal);
+    } catch (err) {
+      // The server forgets finished jobs by itself; this frees the worker when the user cancels
+      if (signal?.aborted) await client.delete(`${JOBS_PATH}/${jobId}`).catch(() => {});
+      throw err;
+    }
   },
 
   watermark: ({ file, angle, watermark }, onProgress) => {

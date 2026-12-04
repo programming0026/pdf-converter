@@ -2,6 +2,7 @@ package com.juniverse.pdf.utils;
 
 import com.juniverse.pdf.exception.ServiceException;
 import java.io.IOException;
+import java.nio.file.Path;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
@@ -30,6 +31,23 @@ public final class PdfLoaderUtil {
 	public static PDDocument load(MultipartFile file) {
 		try {
 			return Loader.loadPDF(file.getBytes());
+		} catch (InvalidPasswordException ex) {
+			throw passwordError(ex);
+		} catch (IOException ex) {
+			throw readError(ex);
+		}
+	}
+
+	/**
+	 * Loads a PDF stored in a file. The file is read on demand, so a big document is not copied into memory.
+	 *
+	 * @param file the PDF file
+	 * @return the loaded document; the caller must close it
+	 * @throws ServiceException with status 400 if the PDF is damaged or needs a password
+	 */
+	public static PDDocument load(Path file) {
+		try {
+			return Loader.loadPDF(file.toFile());
 		} catch (InvalidPasswordException ex) {
 			throw passwordError(ex);
 		} catch (IOException ex) {

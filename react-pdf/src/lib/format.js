@@ -1,3 +1,6 @@
+/** Maximum size of an upload accepted by the API (same as MaxUploadSizeFilter in the backend). */
+export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+
 export function formatBytes(bytes) {
   if (!bytes && bytes !== 0) return "";
   if (bytes < 1024) return `${bytes} B`;

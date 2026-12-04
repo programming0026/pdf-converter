@@ -6,6 +6,7 @@ import java.io.OutputStream;
 import java.util.Base64;
 import com.juniverse.pdf.dto.ConversionResultDTO;
 import com.juniverse.pdf.dto.ResponseDTO;
+import com.juniverse.pdf.service.MarkdownJobService;
 import com.juniverse.pdf.service.PdfConversionService;
 import com.juniverse.pdf.service.PdfEditService;
 import com.juniverse.pdf.service.PdfOptimizeService;
@@ -13,6 +14,12 @@ import com.juniverse.pdf.service.PdfSecurityService;
 import com.juniverse.pdf.service.PdfTextService;
 import com.juniverse.pdf.service.PdfToMarkdownConverter;
 import com.juniverse.pdf.enums.OcrMode;
+import com.juniverse.pdf.dto.MarkdownJobDTO;
+import com.juniverse.pdf.dto.MarkdownJobStatusDTO;
+import com.juniverse.pdf.enums.JobStatus;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -24,6 +31,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.multipart.MultipartFile;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -54,7 +63,10 @@ class PdfControllerTest {
 
     private static final String URL = "/pdf/converter/pdf-to-markdown";
 
+    private static final String JOBS_URL = URL + "/jobs";
+
     private PdfToMarkdownConverter converter;
+    private MarkdownJobService jobs;
     private PdfEditService edit;
     private PdfTextService text;
     private PdfConversionService conversion;
@@ -75,7 +87,8 @@ class PdfControllerTest {
         conversion = mock(PdfConversionService.class);
         security = mock(PdfSecurityService.class);
         optimize = mock(PdfOptimizeService.class);
-        var controller = new PdfController(edit, text, conversion, security, optimize, converter);
+        jobs = mock(MarkdownJobService.class);
+        var controller = new PdfController(edit, text, conversion, security, optimize, converter, jobs);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
@@ -429,5 +442,65 @@ class PdfControllerTest {
     void missingFileIsABadRequest() throws Exception {
         mvc.perform(multipart("/pdf/compress/document")).andExpect(status().isBadRequest());
         verifyNoInteractions(optimize);
+    }
+
+    @Test
+    void markdownJobSubmitAnswersAcceptedWithTheJobId() throws Exception {
+        when(jobs.submit(any(), any())).thenReturn("job-1");
+        var file = pdf("book.pdf");
+
+        mvc.perform(multipart(JOBS_URL).file(file).param("pageSeparators", "true").param("ocr", "ALWAYS")
+                        .param("lang", "ENGLISH"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.jobId").value("job-1"));
+
+        ArgumentCaptor<ConversionOptionsDTO> options = ArgumentCaptor.forClass(ConversionOptionsDTO.class);
+        verify(jobs).submit(any(), options.capture());
+        assertEquals(true, options.getValue().pageSeparators());
+        assertEquals("eng", options.getValue().ocrLanguage());
+    }
+
+    @Test
+    void markdownJobSubmitRejectsAFileThatIsNotAPdf() throws Exception {
+        var file = new MockMultipartFile("file", "a.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
+
+        mvc.perform(multipart(JOBS_URL).file(file)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void markdownJobStatusShowsTheProgress() throws Exception {
+        when(jobs.status("job-1")).thenReturn(new MarkdownJobStatusDTO("job-1", JobStatus.RUNNING, 3, 10, null));
+
+        mvc.perform(get(JOBS_URL + "/job-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RUNNING"))
+                .andExpect(jsonPath("$.processedPages").value(3))
+                .andExpect(jsonPath("$.totalPages").value(10));
+    }
+
+    @Test
+    void markdownJobResultSendsTheFileAndDeletesTheJob(@TempDir Path dir) throws Exception {
+        Path markdown = Files.writeString(dir.resolve("r.md"), "# Hola", StandardCharsets.UTF_8);
+        var job = new MarkdownJobDTO("job-1", "libro.pdf", dir.resolve("x.pdf"), null);
+        job.setResultPath(markdown);
+        job.setTotalPages(7);
+        job.setOcrPages(List.of(2, 4));
+        when(jobs.result("job-1")).thenReturn(job);
+
+        mvc.perform(get(JOBS_URL + "/job-1/result"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("# Hola"))
+                .andExpect(header().string("X-Page-Count", "7"))
+                .andExpect(header().string("X-Ocr-Pages", "2,4"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("libro.md")));
+
+        verify(jobs).delete(eq("job-1"));
+    }
+
+    @Test
+    void markdownJobDeleteCancelsTheJob() throws Exception {
+        mvc.perform(delete(JOBS_URL + "/job-1")).andExpect(status().isNoContent());
+
+        verify(jobs).delete("job-1");
     }
 }

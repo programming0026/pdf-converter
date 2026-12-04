@@ -33,7 +33,9 @@ public class CorsConfig {
 	public FilterRegistrationBean<CorsFilter> corsFilter(CorsPropertiesDTO properties) {
 		CorsConfiguration configuration = new CorsConfiguration();
 		configuration.setAllowedOrigins(properties.allowedOrigins());
+		configuration.addAllowedMethod("GET");
 		configuration.addAllowedMethod("POST");
+		configuration.addAllowedMethod("DELETE");
 		configuration.addAllowedMethod("OPTIONS");
 		configuration.addAllowedHeader("*");
 		configuration.addExposedHeader("Content-Disposition");

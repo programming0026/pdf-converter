@@ -42,12 +42,15 @@ export default function ToolModal({ tool, onClose }) {
   const [values, setValues] = useState(() => buildInitialValues(tool));
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
   const [progress, setProgress] = useState(0);
+  const [progressLabel, setProgressLabel] = useState("");
+  const abortRef = useRef(null);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
   const previewUrlRef = useRef(null);
 
   useEffect(() => {
     return () => {
+      abortRef.current?.abort();
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     };
   }, []);
@@ -73,9 +76,20 @@ export default function ToolModal({ tool, onClose }) {
     if (!isValid || status === "loading") return;
     setStatus("loading");
     setProgress(0);
+    setProgressLabel("");
     setError(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
-      const data = await tool.run(pdfApi, values, setProgress);
+      const data = await tool.run(
+        pdfApi,
+        values,
+        (pct, label) => {
+          setProgress(pct);
+          setProgressLabel(label || "");
+        },
+        controller.signal
+      );
       if (tool.responseType === "json") {
         setResult({ kind: "text", content: data?.content || "" });
       } else {
@@ -86,6 +100,10 @@ export default function ToolModal({ tool, onClose }) {
       setStatus("success");
       toast.success("¡Listo! Tu archivo se procesó correctamente.");
     } catch (err) {
+      if (controller.signal.aborted) {
+        setStatus("idle");
+        return;
+      }
       const parsed = await parseApiError(err);
       setError(parsed);
       setStatus("error");
@@ -140,11 +158,18 @@ export default function ToolModal({ tool, onClose }) {
               {status === "error" && error && <ErrorMessage error={error} fields={tool.fields} />}
 
               {status === "loading" && (
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-brand-500 to-accent-500 transition-all duration-200"
-                    style={{ width: `${Math.max(progress, 8)}%` }}
-                  />
+                <div className="flex flex-col gap-2">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-brand-500 to-accent-500 transition-all duration-200"
+                      style={{ width: `${Math.max(progress, 8)}%` }}
+                    />
+                  </div>
+                  {progressLabel && (
+                    <p className="text-center text-xs text-slate-500 dark:text-slate-400" role="status">
+                      {progressLabel}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -161,6 +186,16 @@ export default function ToolModal({ tool, onClose }) {
                   "Procesar"
                 )}
               </button>
+
+              {status === "loading" && tool.cancellable && (
+                <button
+                  type="button"
+                  onClick={() => abortRef.current?.abort()}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Cancelar
+                </button>
+              )}
             </form>
           )}
         </div>

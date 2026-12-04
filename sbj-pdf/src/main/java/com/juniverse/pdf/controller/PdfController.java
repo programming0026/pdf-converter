@@ -2,8 +2,11 @@ package com.juniverse.pdf.controller;
 
 import com.juniverse.pdf.dto.ConversionOptionsDTO;
 import com.juniverse.pdf.dto.ConversionResultDTO;
+import com.juniverse.pdf.dto.MarkdownJobDTO;
+import com.juniverse.pdf.dto.MarkdownJobStatusDTO;
 import com.juniverse.pdf.dto.MultipartFilesRequestDTO;
 import com.juniverse.pdf.dto.ResponseDTO;
+import com.juniverse.pdf.service.MarkdownJobService;
 import com.juniverse.pdf.service.PdfConversionService;
 import com.juniverse.pdf.service.PdfEditService;
 import com.juniverse.pdf.service.PdfOptimizeService;
@@ -26,7 +29,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
@@ -35,6 +40,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -51,6 +59,9 @@ import org.springframework.web.multipart.MultipartFile;
 @Slf4j
 @RequiredArgsConstructor
 public class PdfController {
+
+    /** Path of the background Markdown conversions. */
+    private static final String JOBS_PATH = "/converter/pdf-to-markdown/jobs";
 
     /** Edits PDFs (rotate, extract, merge, split, watermark). */
     private final PdfEditService pdfEditService;
@@ -69,6 +80,9 @@ public class PdfController {
 
     /** Converts PDFs into Markdown. */
     private final PdfToMarkdownConverter pdfToMarkdownService;
+
+    /** Converts PDFs into Markdown in the background. */
+    private final MarkdownJobService markdownJobService;
 
     /**
      * Extracts the text of the whole PDF.
@@ -375,6 +389,80 @@ public class PdfController {
                         .map(String::valueOf)
                         .collect(Collectors.joining(",")))
                 .body(result.getContent().markdown());
+    }
+
+    /**
+     * Queues the conversion of a PDF.
+     *
+     * @param file the PDF to convert
+     * @param pageSeparators whether to insert {@code ---} between pages
+     * @param removePageNumbers whether to drop standalone page numbers
+     * @param ocr the OCR mode, or {@code null} to use the server default
+     * @param lang the OCR languages, or {@code null} to use the server default
+     * @return 202 with the identifier of the job
+     */
+    @PostMapping(path = JOBS_PATH, consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, String>> submitMarkdownJob(
+            @Parameter(description = "PDF to convert") @RequestPart("file") MultipartFile file,
+            @Parameter(description = "Insert --- between pages")
+            @RequestParam(defaultValue = "false") boolean pageSeparators,
+            @Parameter(description = "Remove standalone page numbers")
+            @RequestParam(defaultValue = "true") boolean removePageNumbers,
+            @Parameter(description = "OCR mode; if omitted, the one configured on the server")
+            @RequestParam(required = false) OcrMode ocr,
+            @Parameter(description = "OCR languages (SPANISH, ENGLISH); if omitted, the configured one")
+            @RequestParam(required = false) List<OcrLanguage> lang) {
+        ValidatorUtil.validatePdf(file);
+        var options = new ConversionOptionsDTO(
+                pageSeparators, removePageNumbers, ocr, OcrLanguage.toTesseractCode(lang));
+        String id = markdownJobService.submit(file, options);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("jobId", id));
+    }
+
+    /**
+     * Tells the state and the progress of a job.
+     *
+     * @param id the identifier of the job
+     * @return the state of the job
+     */
+    @GetMapping(path = JOBS_PATH + "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public MarkdownJobStatusDTO markdownJobStatus(@PathVariable String id) {
+        return markdownJobService.status(id);
+    }
+
+    /**
+     * Sends the Markdown of a finished job and deletes the job.
+     *
+     * @param id the identifier of the job
+     * @param response the response the file is written to
+     * @throws IOException if the result cannot be read or written
+     */
+    @GetMapping(path = JOBS_PATH + "/{id}/result", produces = "text/markdown")
+    public void markdownJobResult(@PathVariable String id, HttpServletResponse response) throws IOException {
+        MarkdownJobDTO job = markdownJobService.result(id);
+        response.setContentType(new MediaType("text", "markdown", StandardCharsets.UTF_8).toString());
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                FileToolsUtil.attachment(job.getOriginalName(), ".md"));
+        response.setHeader("X-Page-Count", String.valueOf(job.getTotalPages()));
+        response.setHeader("X-Ocr-Pages", job.getOcrPages().stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining(",")));
+        response.setContentLengthLong(Files.size(job.getResultPath()));
+        Files.copy(job.getResultPath(), response.getOutputStream());
+        markdownJobService.delete(id);
+    }
+
+    /**
+     * Cancels a job, or discards its result.
+     *
+     * @param id the identifier of the job
+     * @return 204
+     */
+    @DeleteMapping(JOBS_PATH + "/{id}")
+    public ResponseEntity<Void> deleteMarkdownJob(@PathVariable String id) {
+        markdownJobService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 
 }

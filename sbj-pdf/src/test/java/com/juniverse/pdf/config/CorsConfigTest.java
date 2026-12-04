@@ -67,11 +67,13 @@ class CorsConfigTest {
     }
 
     @Test
-    void preflightAllowsOnlyPost() throws Exception {
+    void preflightAllowsOnlyTheMethodsTheApiUses() throws Exception {
         CorsFilter filter = registration("https://a.example").getFilter();
 
         assertEquals(200, preflight(filter, "POST").getStatus());
-        assertEquals(403, preflight(filter, "DELETE").getStatus());
+        assertEquals(200, preflight(filter, "GET").getStatus());
+        assertEquals(200, preflight(filter, "DELETE").getStatus());
+        assertEquals(403, preflight(filter, "PUT").getStatus());
     }
 
     private static MockHttpServletResponse preflight(CorsFilter filter, String method) throws Exception {

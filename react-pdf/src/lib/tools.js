@@ -157,7 +157,8 @@ export const TOOLS = [
       { name: "lang", type: "select", label: "Idiomas OCR", options: OCR_LANGUAGE_OPTIONS, default: "" },
     ],
     responseType: "blob",
-    run: (api, values, onProgress) =>
+    cancellable: true,
+    run: (api, values, onProgress, signal) =>
       api.pdfToMarkdown(
         {
           file: values.file,
@@ -166,7 +167,8 @@ export const TOOLS = [
           ocr: values.ocr,
           lang: values.lang,
         },
-        onProgress
+        onProgress,
+        signal
       ),
   },
   {

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { UploadCloud, X, FileText } from "lucide-react";
-import { formatBytes } from "../lib/format";
+import toast from "react-hot-toast";
+import { formatBytes, MAX_UPLOAD_BYTES } from "../lib/format";
 
 export default function FileDrop({ multiple = false, accept, files, onChange }) {
   const [isDragging, setIsDragging] = useState(false);
@@ -9,7 +10,14 @@ export default function FileDrop({ multiple = false, accept, files, onChange }) 
 
   const addFiles = useCallback(
     (incoming) => {
-      const next = Array.from(incoming);
+      const all = Array.from(incoming);
+      const next = all.filter((file) => file.size <= MAX_UPLOAD_BYTES);
+      all
+        .filter((file) => file.size > MAX_UPLOAD_BYTES)
+        .forEach((file) =>
+          toast.error(`"${file.name}" pesa ${formatBytes(file.size)} y supera el máximo permitido de ${formatBytes(MAX_UPLOAD_BYTES)}.`)
+        );
+      if (next.length === 0) return;
       if (multiple) {
         onChange([...list, ...next]);
       } else {

@@ -83,7 +83,7 @@ Render a imagen, conversión a Markdown (OCR), compresión, división y marca de
 | `heavywork.queue-timeout-seconds` | `HEAVYWORK_QUEUE_TIMEOUT_SECONDS` | `10` |
 | `heavywork.max-pages` | `HEAVYWORK_MAX_PAGES` | `500` |
 
-El heap de la JVM se limita con `-XX:MaxRAMPercentage` (`MAX_RAM_PERCENTAGE`, por defecto `70`), de modo que respete el límite de memoria del contenedor; un valor en `JAVA_OPTS` tiene prioridad.
+El heap de la JVM se limita con `-XX:MaxRAMPercentage` (`MAX_RAM_PERCENTAGE`, por defecto `50`, porque Tesseract y el renderizado de PDFBox usan memoria fuera del heap), de modo que respete el límite de memoria del contenedor; un valor en `JAVA_OPTS` tiene prioridad.
 
 ## Endpoints
 
