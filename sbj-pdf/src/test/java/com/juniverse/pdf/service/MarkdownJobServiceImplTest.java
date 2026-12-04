@@ -220,6 +220,24 @@ class MarkdownJobServiceImplTest {
     }
 
     @Test
+    void startingTheServiceDeletesTheFilesOfAPreviousRun() throws Exception {
+        startService(2, 30);
+        Path pdfLeftover = Files.createTempFile("pdfjob-", ".pdf");
+        Path markdownLeftover = Files.createTempFile("pdfjob-", ".md");
+        Path unrelated = Files.createTempFile("other-", ".pdf");
+
+        try {
+            service.removeLeftovers();
+
+            assertFalse(Files.exists(pdfLeftover));
+            assertFalse(Files.exists(markdownLeftover));
+            assertTrue(Files.exists(unrelated), "files that are not from the jobs are left alone");
+        } finally {
+            Files.deleteIfExists(unrelated);
+        }
+    }
+
+    @Test
     void unfinishedJobsDoNotExpire() throws Exception {
         startService(2, 0);
         CountDownLatch release = new CountDownLatch(1);

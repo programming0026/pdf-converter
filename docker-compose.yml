@@ -22,6 +22,9 @@ services:
       HEAVYWORK_MAX_CONCURRENT: ${HEAVYWORK_MAX_CONCURRENT:-2}
       HEAVYWORK_QUEUE_TIMEOUT_SECONDS: ${HEAVYWORK_QUEUE_TIMEOUT_SECONDS:-10}
       HEAVYWORK_MAX_PAGES: ${HEAVYWORK_MAX_PAGES:-500}
+      # Conversion a Markdown en segundo plano: trabajos en cola y minutos que se conserva un resultado
+      MARKDOWNJOB_MAX_QUEUED: ${MARKDOWNJOB_MAX_QUEUED:-5}
+      MARKDOWNJOB_TTL_MINUTES: ${MARKDOWNJOB_TTL_MINUTES:-30}
       # Documentacion de la API (Swagger UI)
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       # Endpoints de gestion expuestos (prometheus: GET /api/management/prometheus)

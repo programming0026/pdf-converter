@@ -85,6 +85,17 @@ Render a imagen, conversión a Markdown (OCR), compresión, división y marca de
 
 El heap de la JVM se limita con `-XX:MaxRAMPercentage` (`MAX_RAM_PERCENTAGE`, por defecto `50`, porque Tesseract y el renderizado de PDFBox usan memoria fuera del heap), de modo que respete el límite de memoria del contenedor; un valor en `JAVA_OPTS` tiene prioridad.
 
+### Conversión a Markdown en segundo plano
+
+El OCR de un documento largo puede tardar muchos minutos, así que `/converter/pdf-to-markdown/jobs` lo ejecuta fuera de la petición: el PDF se guarda en un archivo temporal, un único trabajador convierte los trabajos de uno en uno (el OCR consume mucha memoria) y el resultado también se guarda en un archivo temporal, no en memoria. En memoria solo queda el estado de cada trabajo. Los PDF dañados, con contraseña o con más de `heavywork.max-pages` páginas se rechazan con `400` al subirlos.
+
+| Propiedad | Variable | Por defecto |
+|---|---|---|
+| `markdownjob.max-queued` | `MARKDOWNJOB_MAX_QUEUED` | `5` (trabajos en espera; si se supera, `503`) |
+| `markdownjob.ttl-minutes` | `MARKDOWNJOB_TTL_MINUTES` | `30` (minutos que se conserva un trabajo terminado) |
+
+Los trabajos terminados se borran al descargar el resultado, al cancelarlos o al caducar. Al apagar la aplicación se borran todos, y al arrancar se eliminan los archivos temporales `pdfjob-*` que haya dejado una caída anterior. Los trabajos viven en memoria del proceso: un reinicio los pierde y no se comparten entre instancias.
+
 ## Endpoints
 
 Base: `/api/pdf` · Todos son `POST` con `multipart/form-data`.
@@ -104,6 +115,17 @@ Base: `/api/pdf` · Todos son `POST` con `multipart/form-data`.
 | `/remove` | `file`, `password` (**Base64**) | PDF `*_rm_pwd.pdf` |
 | `/watermark` | `file`, `angle`, `watermark` (texto) | PDF `*_watermark.pdf` |
 | `/converter/pdf-to-markdown` | `file`, `pageSeparators` (def. `false`), `removePageNumbers` (def. `true`), `ocr` (opcional), `lang` (opcional, repetible) | Markdown `*.md` |
+
+Conversión en segundo plano (mismos parámetros que `/converter/pdf-to-markdown`):
+
+| Endpoint | Descripción |
+|---|---|
+| `POST /converter/pdf-to-markdown/jobs` | Encola la conversión; responde `202` con `{"jobId": "…"}` |
+| `GET /converter/pdf-to-markdown/jobs/{id}` | Estado: `{id, status, processedPages, totalPages, error}`, con `status` = `QUEUED`, `RUNNING`, `DONE` o `FAILED` |
+| `GET /converter/pdf-to-markdown/jobs/{id}/result` | Descarga el Markdown (con `X-Page-Count` y `X-Ocr-Pages`) y borra el trabajo; `409` si no ha terminado |
+| `DELETE /converter/pdf-to-markdown/jobs/{id}` | Cancela el trabajo o descarta su resultado |
+
+Un `id` desconocido o caducado responde `404`. El front consulta el estado cada 3 segundos, lo que cabe en el límite de `ratelimit`.
 
 `angle` es el enum `Angles`: `DEGREE_45`, `DEGREE_90`, `DEGREE_180`, `DEGREE_270`, `DEGREE_360`.
 
@@ -287,7 +309,7 @@ src/main/java/com/juniverse/pdf/
 │   ├── PdfSecurityService          #   quitar contraseña
 │   ├── PdfOptimizeService          #   comprimir
 │   ├── PdfToMarkdownConverter      #   PDF → Markdown (MarkdownRenderer + OcrEngine con Tesseract)
-│   └── ZipService(+Impl)           #   empaquetar varios archivos
+│   └── MarkdownJobService          #   PDF → Markdown en segundo plano (cola, archivos temporales, TTL)
 ├── enums/                          # Angles, OcrMode, OcrLanguage
 └── utils/                          # FileToolsUtil, ValidatorUtil (PDF, imagen, páginas), Constants
 ```

@@ -42,3 +42,6 @@ replay_pid*
 *.tmp
 *.bak
 .env.local
+
+# PDFs de prueba
+*.pdf

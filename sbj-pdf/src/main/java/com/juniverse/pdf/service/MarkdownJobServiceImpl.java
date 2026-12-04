@@ -10,11 +10,14 @@ import com.juniverse.pdf.enums.JobStatus;
 import com.juniverse.pdf.exception.ServiceException;
 import com.juniverse.pdf.utils.PdfLoaderUtil;
 import com.juniverse.pdf.utils.ValidatorUtil;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +47,9 @@ public class MarkdownJobServiceImpl implements MarkdownJobService {
 
 	/** Message of a failure that is not a {@link ServiceException}, so no internal detail reaches the client. */
 	private static final String GENERIC_ERROR = "No se pudo convertir el PDF";
+
+	/** Prefix of the temporary files of the jobs. */
+	private static final String TEMP_FILE_PREFIX = "pdfjob-";
 
 	/** The converter that does the work. */
 	private final PdfToMarkdownConverter converter;
@@ -176,6 +182,23 @@ public class MarkdownJobServiceImpl implements MarkdownJobService {
 				});
 	}
 
+	/**
+	 * Deletes the temporary files that a previous run left behind (for example, after being killed), because no job
+	 * survives a restart. It runs once, when the application starts.
+	 */
+	@PostConstruct
+	public void removeLeftovers() {
+		Path tempDir = Paths.get(System.getProperty("java.io.tmpdir"));
+		try (DirectoryStream<Path> leftovers = Files.newDirectoryStream(tempDir, TEMP_FILE_PREFIX + "*")) {
+			leftovers.forEach(file -> {
+				log.info("Deleting leftover {}", file);
+				deleteQuietly(file);
+			});
+		} catch (IOException ex) {
+			log.warn("Could not look for leftover job files in {}", tempDir, ex);
+		}
+	}
+
 	/** Stops the worker and deletes the files of the jobs when the application shuts down. */
 	@PreDestroy
 	public void shutdown() {
@@ -199,7 +222,7 @@ public class MarkdownJobServiceImpl implements MarkdownJobService {
 						job.setProcessedPages(done);
 						job.setTotalPages(total);
 					});
-			Path markdown = Files.createTempFile("pdfjob-", ".md");
+			Path markdown = Files.createTempFile(TEMP_FILE_PREFIX, ".md");
 			job.setResultPath(markdown);
 			Files.writeString(markdown, result.markdown(), StandardCharsets.UTF_8);
 			job.setOcrPages(result.ocrPages());
@@ -229,7 +252,7 @@ public class MarkdownJobServiceImpl implements MarkdownJobService {
 	 */
 	private static Path store(MultipartFile file) {
 		try {
-			Path pdf = Files.createTempFile("pdfjob-", ".pdf");
+			Path pdf = Files.createTempFile(TEMP_FILE_PREFIX, ".pdf");
 			try (var in = file.getInputStream()) {
 				Files.copy(in, pdf, StandardCopyOption.REPLACE_EXISTING);
 			} catch (IOException | RuntimeException ex) {
