@@ -15,7 +15,6 @@ echo "MAX_RAM_PCT   <${MAX_RAM_PERCENTAGE:-70}>"
 echo "JAVA_OPTS     <$JAVA_OPTS>"
 echo
 
-# The heap follows the memory limit of the container unless JAVA_OPTS sets its own value
 MEMORY_OPT="-XX:MaxRAMPercentage=${MAX_RAM_PERCENTAGE:-70}"
 
-java $SECURITY_OPT $NETTY_TMP $MEMORY_OPT $JAVA_OPTS -jar /workspace/app.jar
+exec java $SECURITY_OPT $NETTY_TMP $MEMORY_OPT $JAVA_OPTS -jar /workspace/app.jar

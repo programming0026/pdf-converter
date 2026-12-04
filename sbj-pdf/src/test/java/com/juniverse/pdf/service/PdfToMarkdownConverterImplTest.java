@@ -64,6 +64,16 @@ class PdfToMarkdownConverterImplTest {
     }
 
     @Test
+    void withoutModeAndLanguageUsesTheServerDefaults() throws IOException {
+        var withoutOptions = new ConversionOptionsDTO(false, true, null, null);
+
+        ResponseDTO<ConversionResultDTO> response = converter.convert(pdfUpload(textAndBlankPage()), withoutOptions);
+
+        assertEquals(List.of(2), response.getContent().ocrPages(), "the default mode is AUTO");
+        verify(ocrEngine).recognize(any(BufferedImage.class), eq(2), eq("spa+eng"), anyInt());
+    }
+
+    @Test
     void autoModeUsesDigitalTextAndOcrOnlyForPagesWithoutText() throws IOException {
         ResponseDTO<ConversionResultDTO> response =
                 converter.convert(pdfUpload(textAndBlankPage()), options(OcrMode.AUTO));

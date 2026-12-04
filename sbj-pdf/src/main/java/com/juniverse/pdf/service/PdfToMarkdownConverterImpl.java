@@ -71,6 +71,10 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 		var renderer = new PDFRenderer(document);
 		List<TextLineDTO> allLines = new ArrayList<>();
 		List<Integer> ocrPages = new ArrayList<>();
+		OcrMode ocrMode = options.ocrMode() != null ? options.ocrMode() : ocrPropertiesDTO.defaultMode();
+		String ocrLanguage = options.ocrLanguage() != null
+				? options.ocrLanguage()
+				: ocrPropertiesDTO.language();
 
 		for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
 			if (Thread.currentThread().isInterrupted()) {
@@ -78,14 +82,14 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 						"La conversión se interrumpió en la página " + pageNumber);
 			}
 
-			List<TextLineDTO> pageLines = options.ocrMode() == OcrMode.ALWAYS
+			List<TextLineDTO> pageLines = ocrMode == OcrMode.ALWAYS
 					? List.of()
 					: extractDigitalText(document, pageNumber);
 
-			boolean ocrApplied = needsOcr(pageLines, options.ocrMode());
+			boolean ocrApplied = needsOcr(pageLines, ocrMode);
 			if (ocrApplied) {
 				log.debug("Applying OCR to page {}/{}", pageNumber, pageCount);
-				pageLines = runOcr(renderer, pageNumber, options.ocrLanguage());
+				pageLines = runOcr(renderer, pageNumber, ocrLanguage);
 				ocrPages.add(pageNumber);
 			}
 			allLines.addAll(pageLines);
