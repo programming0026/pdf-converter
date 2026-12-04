@@ -7,11 +7,12 @@ import static com.juniverse.pdf.utils.PdfTestUtil.pdfUpload;
 import static com.juniverse.pdf.utils.PdfTestUtil.pdfWithImage;
 import static com.juniverse.pdf.utils.PdfTestUtil.png;
 import static com.juniverse.pdf.utils.PdfTestUtil.upload;
+import static com.juniverse.pdf.utils.PdfTestUtil.unzip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.juniverse.pdf.dto.FilesDTO;
+import com.juniverse.pdf.dto.HeavyWorkPropertiesDTO;
 import com.juniverse.pdf.exception.ServiceException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,7 +33,7 @@ class PdfServicesEdgeCasesTest {
 
     private final PdfEditService edit = new PdfEditServiceImpl();
     private final PdfTextService text = new PdfTextServiceImpl();
-    private final PdfConversionService conversion = new PdfConversionServiceImpl();
+    private final PdfConversionService conversion = new PdfConversionServiceImpl(new HeavyWorkPropertiesDTO(true, 2, 10, 5));
     private final PdfSecurityService security = new PdfSecurityServiceImpl();
     private final PdfOptimizeService optimize = new PdfOptimizeServiceImpl();
 
@@ -45,8 +46,6 @@ class PdfServicesEdgeCasesTest {
         return Loader.loadPDF(out.toByteArray());
     }
 
-    // ---- edit ----
-
     @Test
     void rotateRangeAddsToTheExistingRotation() throws IOException {
         ByteArrayOutputStream first = new ByteArrayOutputStream();
@@ -56,6 +55,25 @@ class PdfServicesEdgeCasesTest {
         try (PDDocument doc = open(second)) {
             assertEquals(180, doc.getPage(0).getRotation());
             assertEquals(90, doc.getPage(1).getRotation());
+        }
+    }
+
+    @Test
+    void rotateRejectsAnglesThatAreNotMultiplesOf90() throws IOException {
+        byte[] bytes = pdf(2);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        assertBadRequest(() -> edit.rotate(pdfUpload(bytes), out, 45));
+        assertBadRequest(() -> edit.rotate(pdfUpload(bytes), out, 45, 1, 2));
+        assertEquals(0, out.size(), "nothing may be written for an invalid rotation");
+    }
+
+    @Test
+    void rotateAcceptsEveryMultipleOf90() throws IOException {
+        for (int angle : new int[] {90, 180, 270, 360}) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            edit.rotate(pdfUpload(pdf(1)), out, angle);
+            assertTrue(out.size() > 0, "angle " + angle);
         }
     }
 
@@ -95,14 +113,14 @@ class PdfServicesEdgeCasesTest {
 
     @Test
     void splitRejectsUnreadableDocuments() {
-        assertBadRequest(() -> edit.split(pdfUpload(corruptPdf()), 1024));
+        assertBadRequest(() -> edit.split(pdfUpload(corruptPdf()), 1024, new ByteArrayOutputStream()));
     }
 
     @Test
     void splitKeepsEverythingInOneDocumentWhenTheLimitIsLarge() throws IOException {
-        List<FilesDTO> parts = edit.split(pdfUpload(pdf(3)), 10_000_000);
-        assertEquals(1, parts.size());
-        assertEquals("documento_parte_1.pdf", parts.get(0).getFileName());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        edit.split(pdfUpload(pdf(3)), 10_000_000, out);
+        assertEquals(List.of("documento_parte_1.pdf"), List.copyOf(unzip(out.toByteArray()).keySet()));
     }
 
     @Test
@@ -110,15 +128,11 @@ class PdfServicesEdgeCasesTest {
         assertBadRequest(() -> edit.watermark(pdfUpload(corruptPdf()), new ByteArrayOutputStream(), "X", 0));
     }
 
-    // ---- text ----
-
     @Test
     void extractTextRejectsUnreadableDocuments() {
         assertBadRequest(() -> text.extractText(pdfUpload(corruptPdf())));
         assertBadRequest(() -> text.extractText(pdfUpload(corruptPdf()), 1, 1));
     }
-
-    // ---- conversion ----
 
     @Test
     void imageToPdfUsesALandscapePageForWideImages() throws IOException {
@@ -147,16 +161,24 @@ class PdfServicesEdgeCasesTest {
 
     @Test
     void pdfToImageNamesEachPageAfterTheOriginalFile() throws IOException {
-        List<FilesDTO> images = conversion.pdfToImage(pdfUpload(pdf(1)), 72);
-        assertEquals("demo.pdf_image-1.jpg", images.get(0).getFileName());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        conversion.pdfToImage(pdfUpload(pdf(1)), 72, out);
+        assertEquals(List.of("demo.pdf_image-1.jpg"), List.copyOf(unzip(out.toByteArray()).keySet()));
     }
 
     @Test
     void pdfToImageRejectsUnreadableDocuments() {
-        assertBadRequest(() -> conversion.pdfToImage(pdfUpload(corruptPdf()), 72));
+        assertBadRequest(() -> conversion.pdfToImage(pdfUpload(corruptPdf()), 72, new ByteArrayOutputStream()));
     }
 
-    // ---- security ----
+    @Test
+    void pdfToImageRejectsDocumentsWithMoreThanTheMaximumNumberOfPages() {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        assertBadRequest(() -> conversion.pdfToImage(pdfUpload(pdf(6)), 72, out));
+
+        assertEquals(0, out.size(), "nothing may be written before the document is accepted");
+    }
 
     @Test
     void removePasswordKeepsAnUnencryptedDocumentIntact() throws IOException {
@@ -197,8 +219,6 @@ class PdfServicesEdgeCasesTest {
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         assertTrue(ex.getMessage().contains("contraseña"));
     }
-
-    // ---- optimize ----
 
     @Test
     void compressRecompressesEmbeddedImages() throws IOException {

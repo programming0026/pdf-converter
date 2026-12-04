@@ -1,9 +1,7 @@
 package com.juniverse.pdf.service;
 
-import com.juniverse.pdf.dto.FilesDTO;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -22,12 +20,13 @@ public interface PdfConversionService {
     void imageToPdf(MultipartFile inputPdfPath, OutputStream outputPdfPath);
 
     /**
-     * Converts each page of the PDF into an image.
+     * Converts each page of the PDF into an image and writes them to a ZIP archive page by page, so only one page is
+     * in memory at a time.
      *
      * @param inputFile the PDF to convert
      * @param dpi the resolution of the images
-     * @return one image file per page
-     * @throws IOException if the PDF cannot be read
+     * @param out the stream the ZIP archive is written to
+     * @throws IOException if the PDF cannot be rendered or the archive cannot be written
      */
-    List<FilesDTO> pdfToImage(MultipartFile inputFile, int dpi) throws IOException;
+    void pdfToImage(MultipartFile inputFile, int dpi, OutputStream out) throws IOException;
 }

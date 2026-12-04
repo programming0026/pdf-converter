@@ -145,12 +145,12 @@ public class GlobalExceptionHandler {
 		log.error("Unexpected error: {}", ex.getMessage(), ex);
 
 		ProblemDetail error = ProblemDetail.forStatusAndDetail(
-				HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+				HttpStatus.INTERNAL_SERVER_ERROR, "Ocurrió un error interno del servidor");
 		error.setTitle(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase());
 		error.setType(URI.create(request.getRequestURI()));
 		error.setProperty("timestamp", LocalDateTime.now(ZoneOffset.UTC));
 		error.setProperty("trace", trace);
-		error.setProperty("message", "Ocurrió un error interno del servidor");
+		error.setProperty("message", ex.getMessage());
 		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 				.contentType(MediaType.APPLICATION_PROBLEM_JSON).body(error);
 	}

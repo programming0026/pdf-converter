@@ -2,13 +2,19 @@ package com.juniverse.pdf.utils;
 
 import com.juniverse.pdf.dto.PdfLineDTO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
@@ -33,6 +39,15 @@ public final class PdfTestUtil {
             content[i] = new PdfLineDTO[] {PdfLineDTO.body("Page " + (i + 1), 700)};
         }
         return pdfWithLines(content);
+    }
+
+    /** Creates a PDF with one blank page of the given size, in points. */
+    public static byte[] pdfWithPageSize(float width, float height) throws IOException {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage(new PDRectangle(width, height)));
+            doc.save(out);
+            return out.toByteArray();
+        }
     }
 
     /** Creates a PDF where each argument holds the lines of one page (an empty array makes a blank page). */
@@ -105,5 +120,22 @@ public final class PdfTestUtil {
     /** Bytes that start like a PDF but cannot be parsed, to exercise the I/O error paths. */
     public static byte[] corruptPdf() {
         return "%PDF-1.7 this is not a real document".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    }
+
+    /**
+     * Reads a ZIP archive into memory.
+     *
+     * @param zip the bytes of the archive
+     * @return the content of each entry, by name and in archive order
+     * @throws IOException if the archive cannot be read
+     */
+    public static Map<String, byte[]> unzip(byte[] zip) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
+                entries.put(entry.getName(), in.readAllBytes());
+            }
+        }
+        return entries;
     }
 }

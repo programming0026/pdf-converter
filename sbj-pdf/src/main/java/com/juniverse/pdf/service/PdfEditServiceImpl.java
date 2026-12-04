@@ -1,13 +1,11 @@
 package com.juniverse.pdf.service;
 
-import com.juniverse.pdf.dto.FilesDTO;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import com.juniverse.pdf.exception.ServiceException;
 import com.juniverse.pdf.utils.PdfLoaderUtil;
@@ -18,6 +16,7 @@ import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
@@ -35,6 +34,24 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class PdfEditServiceImpl implements PdfEditService {
 
+    /** Font size of the watermark, reduced only when the text does not fit on the page. */
+    private static final float WATERMARK_FONT_SIZE = 50f;
+
+    /** The watermark never gets smaller than this, even for a very long text. */
+    private static final float MIN_WATERMARK_FONT_SIZE = 8f;
+
+    /** Share of the page the watermark may take in the direction it is written. */
+    private static final double WATERMARK_FILL_RATIO = 0.8;
+
+    /** Height of the capital letters of Helvetica, relative to the font size. */
+    private static final float WATERMARK_CAP_HEIGHT_RATIO = 0.7f;
+
+    /** PDF fonts measure the width of a text in thousandths of the font size. */
+    private static final float FONT_UNITS_PER_POINT = 1000f;
+
+    /** Below this value a sine or cosine is treated as zero, to avoid dividing by it. */
+    private static final double MIN_TRIGONOMETRIC_VALUE = 1e-6;
+
     /**
      * Rotates the pages in the given range by adding the angle to their current rotation.
      *
@@ -48,6 +65,7 @@ public class PdfEditServiceImpl implements PdfEditService {
     @Override
     public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle,
             int startPage, int endPage) {
+        ValidatorUtil.validatePageRotation(rotationAngle);
         try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             ValidatorUtil.validatePages(startPage, endPage, document.getNumberOfPages());
             for (int i = 0; i < document.getNumberOfPages(); i++) {
@@ -74,6 +92,7 @@ public class PdfEditServiceImpl implements PdfEditService {
      */
     @Override
     public void rotate(MultipartFile inputPdfPath, OutputStream outputPdfPath, int rotationAngle) {
+        ValidatorUtil.validatePageRotation(rotationAngle);
         try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             for (PDPage page : document.getPages()) {
                 page.setRotation(page.getRotation() + rotationAngle);
@@ -139,11 +158,11 @@ public class PdfEditServiceImpl implements PdfEditService {
      *
      * @param inputPdfPath the PDF to split
      * @param maxSizePerDocument the maximum size of each document in bytes
-     * @return the resulting documents
+     * @param out the stream the ZIP archive is written to
      * @throws ServiceException if the PDF cannot be read or a document cannot be written
      */
     @Override
-    public List<FilesDTO> split(MultipartFile inputPdfPath, long maxSizePerDocument) {
+    public void split(MultipartFile inputPdfPath, long maxSizePerDocument, OutputStream out) {
         try (PDDocument document = PdfLoaderUtil.load(inputPdfPath)) {
             long totalFileSize = inputPdfPath.getSize();
             log.debug("Total PDF file size: {} bytes", totalFileSize);
@@ -152,42 +171,45 @@ public class PdfEditServiceImpl implements PdfEditService {
             log.debug("Number of documents needed: {}", numberOfDocuments);
             int pagesPerDocument = (int) Math.ceil((double) totalPages / numberOfDocuments);
             log.debug("Pages per document: {}", pagesPerDocument);
-            return splitPdf(document, pagesPerDocument);
+            splitPdf(document, pagesPerDocument, out);
         } catch (IOException ex) {
             throw writeError("Split", ex);
         }
     }
 
     /**
-     * Splits the PDF into documents with a fixed number of pages.
+     * Splits the PDF into documents with a fixed number of pages and writes each one to the ZIP archive as soon as
+     * it is ready.
      *
      * @param document the PDF to split
      * @param pagesPerDocument the maximum number of pages in each document
-     * @return the resulting documents
+     * @param out the stream the ZIP archive is written to
      * @throws IOException if a document cannot be written
      */
-    private List<FilesDTO> splitPdf(PDDocument document, int pagesPerDocument) throws IOException {
+    private void splitPdf(PDDocument document, int pagesPerDocument, OutputStream out) throws IOException {
         int totalPages = document.getNumberOfPages();
         int documentIndex = 1;
 
-        List<FilesDTO> pdfs = new ArrayList<>();
-        for (int i = 0; i < totalPages; i += pagesPerDocument) {
-            int endPage = Math.min(i + pagesPerDocument, totalPages);
-            String outputFileName = "documento_parte_" + documentIndex + ".pdf";
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            for (int i = 0; i < totalPages; i += pagesPerDocument) {
+                int endPage = Math.min(i + pagesPerDocument, totalPages);
+                String outputFileName = "documento_parte_" + documentIndex + ".pdf";
 
-            try (PDDocument newDocument = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                for (int j = i; j < endPage; j++) {
-                    newDocument.addPage(document.getPage(j));
+                try (PDDocument newDocument = new PDDocument();
+                        ByteArrayOutputStream part = new ByteArrayOutputStream()) {
+                    for (int j = i; j < endPage; j++) {
+                        newDocument.addPage(document.getPage(j));
+                    }
+                    newDocument.save(part);
+                    zip.putNextEntry(new ZipEntry(outputFileName));
+                    part.writeTo(zip);
+                    zip.closeEntry();
+                    log.info("Document created: {}", outputFileName);
                 }
-                newDocument.save(out);
-                log.info("Document created: {}", outputFileName);
-                pdfs.add(new FilesDTO(outputFileName, Base64.getEncoder().encodeToString(out.toByteArray())));
+
+                documentIndex++;
             }
-
-            documentIndex++;
         }
-
-        return pdfs;
     }
 
 
@@ -205,8 +227,22 @@ public class PdfEditServiceImpl implements PdfEditService {
     public void watermark(MultipartFile inputFile, OutputStream output, String watermarkText, int rotationAngle)
             throws IOException {
         try (PDDocument document = PdfLoaderUtil.load(inputFile)) {
+            PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            float widthPerPoint = widthPerPoint(font, watermarkText);
+            double radians = Math.toRadians(rotationAngle);
 
             for (PDPage page : document.getPages()) {
+                PDRectangle box = page.getMediaBox();
+                float fontSize = fitFontSize(widthPerPoint, box, radians);
+                float textWidth = widthPerPoint * fontSize;
+                // The text is centered on the page: from the center, go back half of its width along the
+                // text direction and half of its height across it.
+                float centerX = box.getLowerLeftX() + box.getWidth() / 2;
+                float centerY = box.getLowerLeftY() + box.getHeight() / 2;
+                float halfHeight = fontSize * WATERMARK_CAP_HEIGHT_RATIO / 2;
+                float startX = (float) (centerX - Math.cos(radians) * textWidth / 2 + Math.sin(radians) * halfHeight);
+                float startY = (float) (centerY - Math.sin(radians) * textWidth / 2 - Math.cos(radians) * halfHeight);
+
                 try (PDPageContentStream contentStream = new PDPageContentStream(document, page,
                         PDPageContentStream.AppendMode.APPEND, true, true)) {
                     PDExtendedGraphicsState graphicsState = new PDExtendedGraphicsState();
@@ -214,9 +250,9 @@ public class PdfEditServiceImpl implements PdfEditService {
                     contentStream.setGraphicsStateParameters(graphicsState);
 
                     contentStream.beginText();
-                    contentStream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD), 50);
+                    contentStream.setFont(font, fontSize);
                     contentStream.setNonStrokingColor(Color.LIGHT_GRAY);
-                    Matrix matrix = Matrix.getRotateInstance(Math.toRadians(rotationAngle), 300, 400);
+                    Matrix matrix = Matrix.getRotateInstance(radians, startX, startY);
                     contentStream.setTextMatrix(matrix);
                     contentStream.showText(watermarkText);
                     contentStream.endText();
@@ -226,6 +262,43 @@ public class PdfEditServiceImpl implements PdfEditService {
             document.save(output);
             log.info("Watermark added successfully.");
         }
+    }
+
+    /**
+     * Gets the width the text takes with a font size of one point.
+     *
+     * @param font the font of the watermark
+     * @param text the watermark text
+     * @return the width of the text per point of font size
+     * @throws IOException if the font cannot be read
+     * @throws ServiceException with status 400 if the font cannot draw some character of the text
+     */
+    private static float widthPerPoint(PDType1Font font, String text) throws IOException {
+        try {
+            return font.getStringWidth(text) / FONT_UNITS_PER_POINT;
+        } catch (IllegalArgumentException ex) {
+            throw new ServiceException(HttpStatus.BAD_REQUEST,
+                    "El texto de la marca de agua tiene caracteres que no se pueden dibujar", ex);
+        }
+    }
+
+    /**
+     * Chooses the font size of the watermark: the default one, or a smaller one if the text would not fit on the
+     * page in the direction it is written.
+     *
+     * @param widthPerPoint the width of the text per point of font size
+     * @param box the size of the page
+     * @param radians the angle of the text
+     * @return the font size
+     */
+    private static float fitFontSize(float widthPerPoint, PDRectangle box, double radians) {
+        double cos = Math.abs(Math.cos(radians));
+        double sin = Math.abs(Math.sin(radians));
+        double available = WATERMARK_FILL_RATIO * Math.min(
+                cos < MIN_TRIGONOMETRIC_VALUE ? Double.MAX_VALUE : box.getWidth() / cos,
+                sin < MIN_TRIGONOMETRIC_VALUE ? Double.MAX_VALUE : box.getHeight() / sin);
+        return (float) Math.max(MIN_WATERMARK_FONT_SIZE,
+                Math.min(WATERMARK_FONT_SIZE, available / widthPerPoint));
     }
 
     /**

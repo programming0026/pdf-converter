@@ -23,7 +23,7 @@ class HeavyWorkFilterTest {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     private HeavyWorkFilter filter(boolean enabled, int max, int timeout) {
-        return new HeavyWorkFilter(new HeavyWorkPropertiesDTO(enabled, max, timeout), jsonMapper);
+        return new HeavyWorkFilter(new HeavyWorkPropertiesDTO(enabled, max, timeout, 500), jsonMapper);
     }
 
     private MockHttpServletRequest request(String method) {

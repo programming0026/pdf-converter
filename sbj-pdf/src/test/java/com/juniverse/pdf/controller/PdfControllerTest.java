@@ -1,7 +1,6 @@
 package com.juniverse.pdf.controller;
 
 import com.juniverse.pdf.dto.ConversionOptionsDTO;
-import com.juniverse.pdf.dto.FilesDTO;
 import com.juniverse.pdf.exception.GlobalExceptionHandler;
 import java.io.OutputStream;
 import java.util.Base64;
@@ -13,7 +12,6 @@ import com.juniverse.pdf.service.PdfOptimizeService;
 import com.juniverse.pdf.service.PdfSecurityService;
 import com.juniverse.pdf.service.PdfTextService;
 import com.juniverse.pdf.service.PdfToMarkdownConverter;
-import com.juniverse.pdf.service.ZipService;
 import com.juniverse.pdf.enums.OcrMode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -62,7 +60,6 @@ class PdfControllerTest {
     private PdfConversionService conversion;
     private PdfSecurityService security;
     private PdfOptimizeService optimize;
-    private ZipService zip;
 
     /** Without advice: exceptions thrown by the controller reach the caller. */
     private MockMvc mockMvc;
@@ -78,8 +75,7 @@ class PdfControllerTest {
         conversion = mock(PdfConversionService.class);
         security = mock(PdfSecurityService.class);
         optimize = mock(PdfOptimizeService.class);
-        zip = mock(ZipService.class);
-        var controller = new PdfController(edit, text, conversion, security, optimize, zip, converter);
+        var controller = new PdfController(edit, text, conversion, security, optimize, converter);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
@@ -335,15 +331,21 @@ class PdfControllerTest {
 
     @Test
     void splitZipsTheResultingDocuments() throws Exception {
-        List<FilesDTO> parts = List.of(new FilesDTO("p1.pdf", Base64.getEncoder().encodeToString(new byte[] {1})));
-        when(edit.split(any(), anyLong())).thenReturn(parts);
-
         mvc.perform(multipart("/pdf/split/document").file(pdf("doc.pdf")).param("sizePerDocument", "2048"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", "attachment; filename=\"doc_split.zip\""));
 
-        verify(edit).split(any(), eq(2048L));
-        verify(zip).zip(eq(parts), any());
+        verify(edit).split(any(), eq(2048L), any());
+    }
+
+    @Test
+    void downloadNameIsSanitizedWhenTheUploadedNameIsHostile() throws Exception {
+        var hostile = new MockMultipartFile("file", "..\\..\\a\"b.pdf", "application/pdf",
+                "%PDF-1.7".getBytes(StandardCharsets.UTF_8));
+
+        mvc.perform(multipart("/pdf/split/document").file(hostile))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"a_b_split.zip\""));
     }
 
     // ---- compress ----
@@ -383,21 +385,18 @@ class PdfControllerTest {
 
     @Test
     void pdfToImageZipsTheImagesAtTheRequestedDpi() throws Exception {
-        List<FilesDTO> images = List.of(new FilesDTO("i.jpg", "AQ=="));
-        when(conversion.pdfToImage(any(), eq(150))).thenReturn(images);
-
         mvc.perform(multipart("/pdf/converter/pdf-to-image").file(pdf("doc.pdf")).param("dpi", "150"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", "attachment; filename=\"doc_images.zip\""));
 
-        verify(zip).zip(eq(images), any());
+        verify(conversion).pdfToImage(any(), eq(150), any());
     }
 
     @Test
     void pdfToImageUsesTheDefaultDpi() throws Exception {
         mvc.perform(multipart("/pdf/converter/pdf-to-image").file(pdf("doc.pdf"))).andExpect(status().isOk());
 
-        verify(conversion).pdfToImage(any(), eq(300));
+        verify(conversion).pdfToImage(any(), eq(300), any());
     }
 
     // ---- watermark ----

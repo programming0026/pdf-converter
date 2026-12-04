@@ -1,15 +1,17 @@
 package com.juniverse.pdf.service;
 
+import static com.juniverse.pdf.utils.PdfTestUtil.unzip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.juniverse.pdf.dto.FilesDTO;
+import com.juniverse.pdf.dto.HeavyWorkPropertiesDTO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 
 import com.juniverse.pdf.exception.ServiceException;
@@ -33,7 +35,7 @@ class PdfServicesTest {
 
     private final PdfEditService edit = new PdfEditServiceImpl();
     private final PdfTextService text = new PdfTextServiceImpl();
-    private final PdfConversionService conversion = new PdfConversionServiceImpl();
+    private final PdfConversionService conversion = new PdfConversionServiceImpl(new HeavyWorkPropertiesDTO(true, 2, 10, 5));
     private final PdfSecurityService security = new PdfSecurityServiceImpl();
     private final PdfOptimizeService optimize = new PdfOptimizeServiceImpl();
 
@@ -125,15 +127,18 @@ class PdfServicesTest {
     @Test
     void splitsPdfIntoSeveralDocuments() throws IOException {
         byte[] bytes = pdf(6);
-        List<FilesDTO> parts = edit.split(file(bytes), bytes.length / 3 + 1);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        edit.split(file(bytes), bytes.length / 3 + 1, out);
+        Map<String, byte[]> parts = unzip(out.toByteArray());
         assertTrue(parts.size() > 1, "there must be more than one document");
-        assertTrue(parts.stream().allMatch(p -> p.getFileName() != null && !p.getFile().isEmpty()));
+        assertTrue(parts.values().stream().allMatch(p -> p.length > 0));
     }
 
     @Test
     void convertsPagesToImages() throws IOException {
-        List<FilesDTO> images = conversion.pdfToImage(file(pdf(2)), 72);
-        assertEquals(2, images.size());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        conversion.pdfToImage(file(pdf(2)), 72, out);
+        assertEquals(2, unzip(out.toByteArray()).size());
     }
 
     @Test

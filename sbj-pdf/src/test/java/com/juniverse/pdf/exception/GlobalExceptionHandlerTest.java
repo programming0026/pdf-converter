@@ -87,7 +87,8 @@ class GlobalExceptionHandlerTest {
         ResponseEntity<ProblemDetail> response = handler.handleException(new IllegalStateException("secret detail"), request);
 
         assertCommon(response, HttpStatus.INTERNAL_SERVER_ERROR);
-        assertEquals("Ocurrió un error interno del servidor", response.getBody().getProperties().get("message"));
+        assertNotNull(response.getBody());
+        assertEquals("Ocurrió un error interno del servidor", response.getBody().getDetail());
     }
 
     @Test

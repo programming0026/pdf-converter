@@ -15,7 +15,7 @@ class HeavyWorkConfigTest {
     @Test
     void registersTheFilterOnlyOnTheHeavyEndpoints() {
         FilterRegistrationBean<HeavyWorkFilter> registration = new HeavyWorkConfig()
-                .heavyWorkFilter(new HeavyWorkPropertiesDTO(true, 2, 10), JsonMapper.builder().build());
+                .heavyWorkFilter(new HeavyWorkPropertiesDTO(true, 2, 10, 500), JsonMapper.builder().build());
 
         assertNotNull(registration.getFilter());
         assertEquals(5, registration.getUrlPatterns().size());

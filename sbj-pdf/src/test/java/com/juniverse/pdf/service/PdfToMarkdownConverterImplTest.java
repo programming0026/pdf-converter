@@ -2,6 +2,7 @@ package com.juniverse.pdf.service;
 
 import static com.juniverse.pdf.utils.PdfTestUtil.corruptPdf;
 import static com.juniverse.pdf.utils.PdfTestUtil.encrypt;
+import static com.juniverse.pdf.utils.PdfTestUtil.pdf;
 import static com.juniverse.pdf.utils.PdfTestUtil.pdfUpload;
 import static com.juniverse.pdf.utils.PdfTestUtil.pdfWithLines;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,6 +21,7 @@ import static org.mockito.Mockito.when;
 import com.juniverse.pdf.dto.PdfLineDTO;
 import com.juniverse.pdf.dto.ConversionOptionsDTO;
 import com.juniverse.pdf.dto.ConversionResultDTO;
+import com.juniverse.pdf.dto.HeavyWorkPropertiesDTO;
 import com.juniverse.pdf.dto.OcrPropertiesDTO;
 import com.juniverse.pdf.dto.ResponseDTO;
 import com.juniverse.pdf.dto.TextLineDTO;
@@ -50,7 +52,8 @@ class PdfToMarkdownConverterImplTest {
         when(ocrEngine.recognize(any(BufferedImage.class), anyInt(), any(), anyInt()))
                 .thenAnswer(call -> List.of(new TextLineDTO(OCR_TEXT, 12f, false, call.getArgument(1), true)));
         var properties = new OcrPropertiesDTO(OcrMode.AUTO, "./tessdata", "spa+eng", 72, 20, 30f);
-        converter = new PdfToMarkdownConverterImpl(ocrEngine, properties, new MarkdownRendererImpl());
+        converter = new PdfToMarkdownConverterImpl(ocrEngine, properties, new MarkdownRendererImpl(),
+                new HeavyWorkPropertiesDTO(true, 2, 10, 3));
     }
 
     private static ConversionOptionsDTO options(OcrMode mode) {
@@ -61,6 +64,24 @@ class PdfToMarkdownConverterImplTest {
         return pdfWithLines(
                 new PdfLineDTO[] {PdfLineDTO.body("This page has more than twenty characters of digital text", 700)},
                 new PdfLineDTO[0]);
+    }
+
+    @Test
+    void rejectsDocumentsWithMoreThanTheMaximumNumberOfPages() throws IOException {
+        var upload = pdfUpload(pdf(4));
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> converter.convert(upload, options(OcrMode.AUTO)));
+
+        assertEquals(400, ex.getStatusCode().value());
+        assertTrue(ex.getMessage().contains("4 páginas"));
+        assertTrue(ex.getMessage().contains("3"));
+        verify(ocrEngine, never()).recognize(any(BufferedImage.class), anyInt(), any(), anyInt());
+    }
+
+    @Test
+    void acceptsDocumentsWithExactlyTheMaximumNumberOfPages() throws IOException {
+        assertEquals(3, converter.convert(pdfUpload(pdf(3)), options(OcrMode.NEVER)).getContent().pageCount());
     }
 
     @Test

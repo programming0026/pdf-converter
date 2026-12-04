@@ -1,3 +1,4 @@
+// Angle of the watermark text: any of them makes sense
 export const ANGLE_OPTIONS = [
   { value: "DEGREE_45", label: "45°" },
   { value: "DEGREE_90", label: "90°" },
@@ -5,6 +6,9 @@ export const ANGLE_OPTIONS = [
   { value: "DEGREE_270", label: "270°" },
   { value: "DEGREE_360", label: "360°" },
 ];
+
+// Rotation of pages: the PDF format only supports multiples of 90 degrees
+export const ROTATION_OPTIONS = ANGLE_OPTIONS.filter((option) => option.value !== "DEGREE_45");
 
 /** Values of the backend OcrLanguage enum; several are sent separated by commas. */
 export const OCR_LANGUAGE_OPTIONS = [
@@ -96,7 +100,7 @@ export const TOOLS = [
     accept: "application/pdf",
     fields: [
       { name: "file", type: "file", label: "Archivo PDF", required: true },
-      { name: "angle", type: "select", label: "Ángulo de rotación", options: ANGLE_OPTIONS, default: "DEGREE_90" },
+      { name: "angle", type: "select", label: "Ángulo de rotación", options: ROTATION_OPTIONS, default: "DEGREE_90" },
       { name: "usePageRange", type: "toggle", label: "Aplicar solo a un rango de páginas" },
       { name: "start", type: "number", label: "Página inicial", default: 1, min: 1, showIf: "usePageRange" },
       { name: "end", type: "number", label: "Página final", default: 1, min: 1, showIf: "usePageRange" },

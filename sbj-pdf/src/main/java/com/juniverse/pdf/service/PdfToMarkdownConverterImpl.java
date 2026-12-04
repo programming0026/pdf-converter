@@ -2,6 +2,7 @@ package com.juniverse.pdf.service;
 
 import com.juniverse.pdf.dto.ConversionOptionsDTO;
 import com.juniverse.pdf.dto.ConversionResultDTO;
+import com.juniverse.pdf.dto.HeavyWorkPropertiesDTO;
 import com.juniverse.pdf.dto.OcrPropertiesDTO;
 import com.juniverse.pdf.dto.ResponseDTO;
 import com.juniverse.pdf.dto.TextLineDTO;
@@ -39,6 +40,9 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	/** Renders the text lines as Markdown. */
 	private final MarkdownRenderer markdownRenderer;
 
+	/** The limits of the heavy operations, among them the maximum number of pages. */
+	private final HeavyWorkPropertiesDTO heavyWorkPropertiesDTO;
+
 	/**
 	 * Loads the PDF and converts it into Markdown.
 	 *
@@ -66,6 +70,7 @@ public class PdfToMarkdownConverterImpl implements PdfToMarkdownConverter{
 	private ResponseDTO<ConversionResultDTO> convert(PDDocument document, ConversionOptionsDTO options)
 			throws IOException {
 		ValidatorUtil.validateDocument(document);
+		ValidatorUtil.validatePageCount(document, heavyWorkPropertiesDTO.maxPages());
 
 		int pageCount = document.getNumberOfPages();
 		var renderer = new PDFRenderer(document);

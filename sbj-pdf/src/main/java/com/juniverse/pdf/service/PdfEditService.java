@@ -1,9 +1,7 @@
 package com.juniverse.pdf.service;
 
-import com.juniverse.pdf.dto.FilesDTO;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -52,13 +50,14 @@ public interface PdfEditService {
     void merge(MultipartFile[] pdfFiles, OutputStream outputPdfPath);
 
     /**
-     * Splits the PDF into documents that do not exceed a size.
+     * Splits the PDF into documents that do not exceed a size and writes them to a ZIP archive one by one, so only
+     * one resulting document is in memory at a time.
      *
      * @param inputPdfPath the PDF to split
      * @param maxSizePerDocument the maximum size of each document in bytes
-     * @return the resulting documents
+     * @param out the stream the ZIP archive is written to
      */
-    List<FilesDTO> split(MultipartFile inputPdfPath, long maxSizePerDocument);
+    void split(MultipartFile inputPdfPath, long maxSizePerDocument, OutputStream out);
 
     /**
      * Writes a text watermark on every page.

@@ -1,18 +1,18 @@
 package com.juniverse.pdf.service;
 
-import com.juniverse.pdf.dto.FilesDTO;
+import com.juniverse.pdf.dto.HeavyWorkPropertiesDTO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import javax.imageio.ImageIO;
 
 import com.juniverse.pdf.exception.ServiceException;
 import com.juniverse.pdf.utils.PdfLoaderUtil;
 import com.juniverse.pdf.utils.ValidatorUtil;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -33,7 +33,11 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Slf4j
 @Service
+@AllArgsConstructor
 public class PdfConversionServiceImpl implements PdfConversionService {
+
+    /** The limits of the heavy operations, among them the maximum number of pages. */
+    private final HeavyWorkPropertiesDTO heavyWork;
 
     /**
      * Creates a one-page PDF containing the image.
@@ -90,30 +94,36 @@ public class PdfConversionServiceImpl implements PdfConversionService {
     }
 
     /**
-     * Renders each page of the PDF as an image.
+     * Renders each page as a JPEG and writes it to a ZIP archive as soon as it is ready.
      *
      * @param inputFile the PDF to convert
      * @param dpi the resolution of the images
-     * @return one image file per page
-     * @throws IOException if the PDF cannot be read
+     * @param out the stream the ZIP archive is written to
+     * @throws IOException if a page cannot be rendered or the archive cannot be written
+     * @throws ServiceException if the PDF is damaged, protected or has more pages than the limit
      */
     @Override
-    public List<FilesDTO> pdfToImage(MultipartFile inputFile, int dpi) throws IOException {
-        List<FilesDTO> pdfs = new ArrayList<>();
+    public void pdfToImage(MultipartFile inputFile, int dpi, OutputStream out) throws IOException {
         String extension = "jpg";
         try (PDDocument document = PdfLoaderUtil.load(inputFile)) {
+            ValidatorUtil.validatePageCount(document, heavyWork.maxPages());
             PDFRenderer pdfRenderer = new PDFRenderer(document);
-            for (int page = 0; page < document.getNumberOfPages(); ++page) {
-                ByteArrayOutputStream output = new ByteArrayOutputStream();
-                BufferedImage bim = pdfRenderer.renderImageWithDPI(
-                        page, (float) dpi, ImageType.RGB);
-                String fileName = String.format("%s_image-%d.%s", inputFile.getOriginalFilename(), page + 1, extension);
-                ImageIOUtil.writeImage(bim, extension, output, dpi);
-                String file = Base64.getEncoder().encodeToString(output.toByteArray());
-                pdfs.add(new FilesDTO(fileName, file));
+            try (ZipOutputStream zip = new ZipOutputStream(out)) {
+                for (int page = 0; page < document.getNumberOfPages(); ++page) {
+                    BufferedImage bim = pdfRenderer.renderImageWithDPI(page, (float) dpi, ImageType.RGB);
+                    try (ByteArrayOutputStream image = new ByteArrayOutputStream()) {
+                        ImageIOUtil.writeImage(bim, extension, image, dpi);
+                        String fileName = String.format("%s_image-%d.%s",
+                                inputFile.getOriginalFilename(), page + 1, extension);
+                        zip.putNextEntry(new ZipEntry(fileName));
+                        image.writeTo(zip);
+                        zip.closeEntry();
+                    } finally {
+                        bim.flush();
+                    }
+                }
             }
         }
-        return pdfs;
     }
 
 }

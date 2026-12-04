@@ -11,6 +11,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param enabled              whether the limit is applied
  * @param maxConcurrent        number of heavy operations that can run at the same time
  * @param queueTimeoutSeconds  seconds a request waits for a free slot before being rejected with 503
+ * @param maxPages             maximum number of pages of a PDF that is rendered page by page (images and OCR)
  *
  * @author Java Universe
  */
@@ -18,5 +19,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record HeavyWorkPropertiesDTO(
 		@DefaultValue("true") boolean enabled,
 		@DefaultValue("2") int maxConcurrent,
-		@DefaultValue("10") int queueTimeoutSeconds) {
+		@DefaultValue("10") int queueTimeoutSeconds,
+		@DefaultValue("500") int maxPages) {
 }

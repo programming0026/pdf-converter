@@ -6,6 +6,7 @@ import static com.juniverse.pdf.utils.PdfTestUtil.png;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -99,6 +100,28 @@ class ValidatorUtilExtraTest {
     void validateImageRejectsNull() {
         assertBadRequest(() -> ValidatorUtil.validateImage(null), "La imagen no es válida");
         assertDoesNotThrow(() -> ValidatorUtil.validateImage(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)));
+    }
+
+    @Test
+    void validatePageRotationOnlyAcceptsMultiplesOf90() {
+        for (int ok : new int[] {0, 90, 180, 270, 360}) {
+            assertDoesNotThrow(() -> ValidatorUtil.validatePageRotation(ok));
+        }
+        for (int bad : new int[] {45, 91, 135, 1}) {
+            ServiceException ex = assertThrows(ServiceException.class, () -> ValidatorUtil.validatePageRotation(bad));
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        }
+    }
+
+    @Test
+    void validatePageCountAcceptsUpToTheLimitAndRejectsMore() throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf(3))) {
+            assertDoesNotThrow(() -> ValidatorUtil.validatePageCount(document, 3));
+            ServiceException ex = assertThrows(ServiceException.class,
+                    () -> ValidatorUtil.validatePageCount(document, 2));
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+            assertTrue(ex.getMessage().contains("3 páginas") && ex.getMessage().contains("2"));
+        }
     }
 
     @Test

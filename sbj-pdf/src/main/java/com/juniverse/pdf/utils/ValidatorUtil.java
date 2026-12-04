@@ -25,6 +25,9 @@ public final class ValidatorUtil {
 	/** The PDF specification allows the signature anywhere in the first 1024 bytes. */
 	private static final int PDF_SIGNATURE_WINDOW = 1024;
 
+	/** Pages can only be rotated in steps of this many degrees. */
+	private static final int PAGE_ROTATION_STEP = 90;
+
 	/** Utility class; it must not be instantiated. */
 	private ValidatorUtil() {
 	}
@@ -127,6 +130,36 @@ public final class ValidatorUtil {
 		if (document.isEncrypted() && !document.getCurrentAccessPermission().canExtractContent()) {
 			throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR,
 					"El PDF no permite extraer su contenido");
+		}
+	}
+
+	/**
+	 * Checks that the document does not have more pages than the limit, because rendering is done page by page and
+	 * a huge document would keep a worker busy for too long.
+	 *
+	 * @param document the document to check
+	 * @param maxPages the maximum number of pages allowed
+	 * @throws ServiceException with status 400 if the document has more pages than the limit
+	 */
+	public static void validatePageCount(PDDocument document, int maxPages) {
+		int pages = document.getNumberOfPages();
+		if (pages > maxPages) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST,
+					"El PDF tiene " + pages + " páginas; el máximo permitido es " + maxPages);
+		}
+	}
+
+	/**
+	 * Checks that a rotation can be applied to a page: the PDF specification only allows multiples of 90
+	 * degrees, so any other value would produce an invalid document.
+	 *
+	 * @param degrees the rotation in degrees
+	 * @throws ServiceException with status 400 if the rotation is not a multiple of 90
+	 */
+	public static void validatePageRotation(int degrees) {
+		if (degrees % PAGE_ROTATION_STEP != 0) {
+			throw new ServiceException(HttpStatus.BAD_REQUEST,
+					"La rotación de las páginas debe ser múltiplo de 90 grados");
 		}
 	}
 
