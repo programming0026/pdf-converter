@@ -5,11 +5,12 @@ plugins {
 
 android {
     namespace = "com.juniverse.gap.pdf"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26
         consumerProguardFiles("consumer-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -19,6 +20,11 @@ android {
 
     androidResources {
         noCompress += "traineddata"
+    }
+
+    testOptions {
+        // PdfBox-Android logs through android.util.Log, which does not exist in the JVM of the unit tests
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -33,4 +39,8 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     testImplementation(libs.junit)
+
+    androidTestImplementation(libs.junit)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

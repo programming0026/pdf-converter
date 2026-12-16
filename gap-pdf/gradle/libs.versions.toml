@@ -8,7 +8,7 @@ composeBom = "2024.12.01"
 navigation = "2.8.5"
 datastore = "1.1.1"
 pdfboxAndroid = "2.0.27.0"
-tesseract = "4.7.0"
+tesseract = "4.9.0"
 admob = "23.6.0"
 ump = "3.1.0"
 coroutines = "1.9.0"
@@ -29,7 +29,7 @@ androidx-compose-material-icons = { module = "androidx.compose.material:material
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 androidx-datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfboxAndroid" }
-tesseract4android = { module = "com.github.adaptech-cz.Tesseract4Android:tesseract4android", version.ref = "tesseract" }
+tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android", version.ref = "tesseract" }
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "admob" }
 google-ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "ump" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

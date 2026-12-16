@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -7,23 +9,47 @@ plugins {
 fun adProperty(name: String, testValue: String): String =
     providers.gradleProperty(name).orElse(testValue).get()
 
+// Upload key of the release build: keystore.properties (storeFile, storePassword, keyAlias, keyPassword), which is
+// not in git. Without it the release is built unsigned.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+// Real AdMob ids of the release build, from ~/.gradle/gradle.properties or -P; the release build refuses to use
+// the test ids, so a store build never goes out with test ads.
+val releaseAdIds = listOf("gap.admob.appId", "gap.admob.bannerId", "gap.admob.interstitialId")
+    .associateWith { providers.gradleProperty(it).orNull }
+val googleTestAdPrefix = ""
+
 val testAppId = ""
 val testBannerId = ""
 val testInterstitialId = ""
 
 android {
     namespace = "com.juniverse.gap"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.juniverse.gap.pdf"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
         manifestPlaceholders["admobAppId"] = adProperty("gap.admob.appId", testAppId)
         buildConfigField("String", "ADMOB_BANNER_ID", "\"${adProperty("gap.admob.bannerId", testBannerId)}\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"${adProperty("gap.admob.interstitialId", testInterstitialId)}\"")
+    }
+
+    signingConfigs {
+        if (keystoreProperties.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -33,6 +59,12 @@ android {
             buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$testInterstitialId\"")
         }
         release {
+            if (keystoreProperties.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
+            manifestPlaceholders["admobAppId"] = releaseAdIds["gap.admob.appId"] ?: testAppId
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"${releaseAdIds["gap.admob.bannerId"] ?: testBannerId}\"")
+            buildConfigField(
+                "String", "ADMOB_INTERSTITIAL_ID", "\"${releaseAdIds["gap.admob.interstitialId"] ?: testInterstitialId}\"",
+            )
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -56,6 +88,26 @@ android {
 
 kotlin {
     jvmToolchain(21)
+}
+
+val checkReleaseAdIds by tasks.registering {
+    group = "verification"
+    description = "Fails if the release build would use missing or Google test AdMob ids."
+    val ids = releaseAdIds
+    val prefix = googleTestAdPrefix
+    doLast {
+        val bad = ids.filterValues { it.isNullOrBlank() || it.startsWith(prefix) }.keys
+        if (bad.isNotEmpty()) {
+            throw GradleException(
+                "The release build needs the real AdMob ids; missing or test ids for: ${bad.joinToString()}. " +
+                    "Set them in ~/.gradle/gradle.properties or pass them with -P.",
+            )
+        }
+    }
+}
+
+afterEvaluate {
+    tasks.named("preReleaseBuild") { dependsOn(checkReleaseAdIds) }
 }
 
 dependencies {

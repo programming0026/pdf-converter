@@ -2,8 +2,12 @@ package com.juniverse.gap.ui.tool
 
 import android.app.Activity
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.content.ContextCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +81,7 @@ import com.juniverse.gap.tools.ToolOutput
 import com.juniverse.gap.ui.components.accent
 import com.juniverse.gap.ui.components.IconTile
 import com.juniverse.gap.ui.components.cardBorder
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -98,11 +103,24 @@ fun ToolScreen(onBack: () -> Unit, onOpenViewer: (Uri) -> Unit, viewModel: ToolV
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { viewModel.addUris(it) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val runWithNotificationPermission: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            scope.launch {
+                if (!app.settings.notificationsAsked.first()) {
+                    app.settings.markNotificationsAsked()
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+        viewModel.run()
+    }
     val singlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.addUris(listOf(uri))
     }
 
-    // An interstitial ad (frequency-capped) each time an operation finishes successfully.
     LaunchedEffect(state.result) {
         if (state.result != null) context.findActivity()?.let { app.ads.onOperationCompleted(it) }
     }
@@ -156,7 +174,7 @@ fun ToolScreen(onBack: () -> Unit, onOpenViewer: (Uri) -> Unit, viewModel: ToolV
                 if (state.running) {
                     RunningIndicator(state.progress, onCancel = viewModel::cancel)
                 } else {
-                    Button(onClick = viewModel::run, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
+                    Button(onClick = runWithNotificationPermission, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
                         Text("Procesar", style = MaterialTheme.typography.titleMedium)
                     }
                 }

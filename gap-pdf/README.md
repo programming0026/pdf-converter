@@ -15,11 +15,11 @@ App Android de herramientas PDF **100 % offline** (nombre en pantalla: **PDF Stu
 | Pieza | Uso |
 |---|---|
 | Kotlin 2.1 · JVM 21 · Gradle 8.11 (AGP 8.7) | Lenguaje y build |
-| Android `minSdk 26` / `targetSdk 35` | Plataforma |
+| Android `minSdk 26` / `targetSdk 36` | Plataforma (Google Play exige API 36 para publicar) |
 | Jetpack Compose + Material 3 + Navigation | UI |
 | PdfBox-Android 2.0.27 | Combinar, dividir, rotar, texto, marcas de agua, cifrado, compresión |
 | `android.graphics.pdf.PdfRenderer` | Visor y PDF → imágenes (render nativo, rápido) |
-| Tesseract4Android | OCR offline (`spa` y `eng` incluidos en `pdf-engine/src/main/assets/tessdata`, variante *fast*) |
+| Tesseract4Android 4.9 | OCR offline (`spa` y `eng` incluidos en `pdf-engine/src/main/assets/tessdata`, variante *fast*) |
 | Google AdMob + UMP | Banner adaptativo + intersticial con frecuencia limitada y consentimiento GDPR |
 
 ## Módulos
@@ -63,6 +63,15 @@ Todas las entradas inválidas se reportan como `InvalidInputException` (hereda d
 ## Idiomas del OCR
 
 `OcrLanguage` es el enum de idiomas admitidos (`SPANISH` → `spa`, `ENGLISH` → `eng`), igual que en la API. `OcrLanguage.toTesseractCode(...)` los une al formato de Tesseract (`spa+eng`). Para añadir un idioma: una constante nueva en el enum y su `*.traineddata` en `pdf-engine/src/main/assets/tessdata`.
+
+## Publicar una versión
+
+1. **Llave de subida.** Crea un archivo `keystore.properties` en esta carpeta (no se versiona) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Si existe, el release sale firmado; si no, sale sin firmar. Guarda una copia de la llave fuera del equipo.
+2. **IDs reales de AdMob.** Defínelos en `~/.gradle/gradle.properties` (o con `-P`): `gap.admob.appId`, `gap.admob.bannerId` y `gap.admob.interstitialId`. El release se niega a compilar si faltan o si son los IDs de prueba de Google. Los builds debug siempre usan los de prueba.
+3. **Compilar el AAB** (el formato que pide Google Play): `./build.sh :app:bundleRelease`. Sube `app/build/outputs/bundle/release/app-release.aab`.
+4. Sube `versionCode` en `app/build.gradle.kts` en cada versión.
+
+Las bibliotecas nativas (Tesseract) deben estar alineadas a 16 KB, requisito de Google Play. Se comprueba leyendo los encabezados ELF de los `.so` de 64 bits del APK o del AAB (`p_align` ≥ 16384).
 
 ## Notas de diseño
 

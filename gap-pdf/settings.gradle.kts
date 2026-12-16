@@ -11,7 +11,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io") {
-            content { includeGroupByRegex("com[.]github[.]adaptech-cz.*") }
+            content { includeGroupByRegex("(com[.]github[.]adaptech-cz|cz[.]adaptech)([.].*)?") }
         }
     }
 }

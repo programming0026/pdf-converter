@@ -3,7 +3,6 @@ package com.juniverse.gap.pdf
 import com.juniverse.gap.pdf.model.WatermarkOptions
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
-import com.tom_roush.pdfbox.multipdf.Splitter
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -11,8 +10,9 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
-import java.text.Normalizer
 import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Page organization and editing (logic ported from `PdfEditServiceImpl` in sbj-pdf).
@@ -20,6 +20,11 @@ import kotlin.math.ceil
  * @author Java Universe
  */
 class PdfEditService {
+
+    private companion object {
+        /** Extension of a part whose final name is not known yet. */
+        const val PART_SUFFIX = ".part"
+    }
 
     /**
      * Rotates the given pages; when `pages` is null the whole document is rotated.
@@ -78,7 +83,8 @@ class PdfEditService {
     }
 
     /**
-     * Splits the PDF into files of `pagesPerFile` pages.
+     * Splits the PDF into files of `pagesPerFile` pages. Each part is built, saved and closed before the next
+     * one, so only one part is in memory at a time, however big the document is.
      *
      * @param input the PDF to split
      * @param outputDir the folder the parts are written to
@@ -97,24 +103,30 @@ class PdfEditService {
     ): List<File> {
         PdfValidator.ensure(pagesPerFile >= 1) { "Debe haber al menos una página por archivo" }
         outputDir.mkdirs()
-        PdfFiles.open(input, password).use { doc ->
-            val parts = Splitter().apply { setSplitAtPage(pagesPerFile) }.split(doc)
-            val digits = parts.size.toString().length
-            return parts.mapIndexed { i, part ->
-                val file = File(outputDir, "${baseName}_parte_${(i + 1).toString().padStart(digits, '0')}.pdf")
-                part.use { it.save(file) }
+        PdfFiles.open(input, password).use { source ->
+            val totalPages = source.numberOfPages
+            val parts = ceil(totalPages.toDouble() / pagesPerFile).toInt()
+            val digits = parts.toString().length
+            return (0 until parts).map { part ->
+                val first = part * pagesPerFile
+                val file = File(outputDir, partName(baseName, part + 1, digits))
+                writePart(source, first, min(pagesPerFile, totalPages - first), file)
                 file
             }
         }
     }
 
     /**
-     * Splits the PDF trying to keep each file below `maxBytes`, estimating the pages per file from the total size.
+     * Splits the PDF so that no file is bigger than `maxBytes`. The pages per file are first estimated from the
+     * total size, then every part is measured and, if it is too big, rebuilt with half of the pages, so a
+     * document whose pages weigh very differently is still kept within the limit. A single page that is bigger
+     * than `maxBytes` cannot be divided further and is kept as a file of its own.
+     * A document that already fits (and has no password) is delivered as it is, in a single file.
      *
      * @param input the PDF to split
      * @param outputDir the folder the parts are written to
      * @param baseName the prefix of the part names
-     * @param maxBytes the approximate maximum size of each part
+     * @param maxBytes the maximum size of each part
      * @param password the password of the source, if any
      * @return the created files, in order
      * @throws InvalidInputException if `maxBytes` is not positive
@@ -127,42 +139,99 @@ class PdfEditService {
         password: String = "",
     ): List<File> {
         PdfValidator.ensure(maxBytes > 0) { "El tamaño máximo debe ser positivo" }
-        val totalPages = PdfFiles.open(input, password).use { it.numberOfPages }
-        val documents = ceil(input.length().toDouble() / maxBytes).toInt().coerceIn(1, totalPages)
-        val pagesPerFile = ceil(totalPages.toDouble() / documents).toInt()
-        return splitByPages(input, outputDir, baseName, pagesPerFile, password)
+        outputDir.mkdirs()
+        if (password.isEmpty() && input.length() <= maxBytes) {
+            val single = File(outputDir, partName(baseName, 1, 1))
+            input.copyTo(single, overwrite = true)
+            return listOf(single)
+        }
+        PdfFiles.open(input, password).use { source ->
+            val totalPages = source.numberOfPages
+            val estimatedParts = ceil(input.length().toDouble() / maxBytes).toInt().coerceIn(1, totalPages)
+            val pagesPerFile = ceil(totalPages.toDouble() / estimatedParts).toInt()
+            val parts = mutableListOf<File>()
+            var first = 0
+            while (first < totalPages) {
+                var pages = min(pagesPerFile, totalPages - first)
+                // The final name depends on how many parts there are, which is only known at the end.
+                val file = File(outputDir, "${baseName}_parte_${parts.size + 1}$PART_SUFFIX")
+                writePart(source, first, pages, file)
+                while (file.length() > maxBytes && pages > 1) {
+                    pages = max(1, pages / 2)
+                    writePart(source, first, pages, file)
+                }
+                parts += file
+                first += pages
+            }
+            val digits = parts.size.toString().length
+            return parts.mapIndexed { index, file ->
+                File(outputDir, partName(baseName, index + 1, digits)).also { file.renameTo(it) }
+            }
+        }
     }
 
     /**
-     * Stamps a centered, rotated text on every page (the original version fixed it at 300,400).
+     * Saves a range of pages of the source document as a new PDF.
+     *
+     * @param source the document the pages are taken from
+     * @param first the index (0-based) of the first page
+     * @param count the number of pages
+     * @param file the file the part is written to; it is overwritten if it exists
+     */
+    private fun writePart(source: PDDocument, first: Int, count: Int, file: File) {
+        PDDocument(MemoryUsageSetting.setupTempFileOnly()).use { part ->
+            for (index in first until first + count) part.importPage(source.getPage(index))
+            part.save(file)
+        }
+    }
+
+    /**
+     * Builds the name of a part, with the number padded so the parts sort correctly.
+     *
+     * @param baseName the prefix of the part names
+     * @param number the number of the part (1-based)
+     * @param digits the number of digits to pad to
+     * @return the file name
+     */
+    private fun partName(baseName: String, number: Int, digits: Int): String =
+        "${baseName}_parte_${number.toString().padStart(digits, '0')}.pdf"
+
+    /**
+     * Stamps a centered, rotated text on every page (the original version fixed it at 300,400). A text that would
+     * not fit inside the page once rotated is shrunk.
      *
      * @param input the source PDF
      * @param output the file the result is written to
      * @param options the text, angle, opacity and size of the watermark
      * @param password the password of the source, if any
-     * @throws InvalidInputException if the text has nothing printable
+     * @throws InvalidInputException if the text has nothing printable or has characters that cannot be drawn
      */
     fun watermark(input: File, output: File, options: WatermarkOptions, password: String = "") {
-        val text = sanitizeForWinAnsi(options.text)
+        val text = WatermarkLayout.toWinAnsi(options.text)
         PdfValidator.ensure(text.isNotBlank()) { "El texto de la marca de agua no es válido" }
         val font = PDType1Font.HELVETICA_BOLD
 
         PdfFiles.open(input, password).use { doc ->
             for (page in doc.pages) {
                 val box = page.cropBox ?: page.mediaBox
-                val textWidth = font.getStringWidth(text) / 1000f * options.fontSize
+                val widthPerPoint = font.getStringWidth(text) / 1000f
+                // A long text is shrunk so that, once rotated, it stays inside the page.
+                val fontSize = WatermarkLayout.fitFontSize(
+                    options.fontSize, widthPerPoint, box.width, box.height, options.angle,
+                )
+                val textWidth = widthPerPoint * fontSize
                 val radians = Math.toRadians(options.angle.toDouble())
                 val centerX = box.lowerLeftX + box.width / 2f
                 val centerY = box.lowerLeftY + box.height / 2f
                 val offsetX = -textWidth / 2f
-                val offsetY = -options.fontSize / 3f
+                val offsetY = -fontSize / 3f
 
                 PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
                     cs.setGraphicsStateParameters(PDExtendedGraphicsState().apply {
                         nonStrokingAlphaConstant = options.opacity.coerceIn(0.05f, 1f)
                     })
                     cs.beginText()
-                    cs.setFont(font, options.fontSize)
+                    cs.setFont(font, fontSize)
                     cs.setNonStrokingColor(128, 128, 128)
                     val matrix = Matrix.getRotateInstance(radians, centerX, centerY)
                     matrix.translate(offsetX, offsetY)
@@ -173,25 +242,5 @@ class PdfEditService {
             }
             doc.save(output)
         }
-    }
-
-    /**
-     * Helvetica only supports WinAnsi: exotic accents are decomposed and anything not representable is dropped.
-     *
-     * @param text the text to clean
-     * @return the text with only printable WinAnsi characters
-     */
-    private fun sanitizeForWinAnsi(text: String): String {
-        val kept = StringBuilder()
-        for (ch in text.trim()) {
-            if (ch.code in 32..126 || ch.code in 160..255) {
-                kept.append(ch)
-            } else {
-                val base = Normalizer.normalize(ch.toString(), Normalizer.Form.NFD)
-                    .filter { it.code in 32..126 }
-                kept.append(base)
-            }
-        }
-        return kept.toString()
     }
 }
