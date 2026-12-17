@@ -1,6 +1,6 @@
 # gap-pdf · PDF Studio para Android
 
-App Android de herramientas PDF **100 % offline** (nombre en pantalla: **PDF Studio**). Toma la lógica del servicio REST [`sbj-pdf`](../sbj-pdf/README.md) y la ejecuta en el dispositivo, sin servidor ni conexión a internet. El tema visual (indigo/cyan, tarjetas por categoría, modo oscuro) viene de la web [`react-pdf`](../react-pdf/README.md). La interfaz y los mensajes de error están en español.
+App Android de herramientas PDF **100 % offline** (nombre en pantalla: **PDF Studio**).
 
 ## Funcionalidades
 
@@ -55,18 +55,8 @@ Todas las entradas inválidas se reportan como `InvalidInputException` (hereda d
 - **Parámetros**: rango de páginas dentro del documento, DPI entre 72 y 600, tamaño y páginas por archivo ≥ 1, ángulo múltiplo de 90°, contraseña y texto de marca de agua no vacíos, al menos dos PDF para combinar.
 - **PDF cifrado**: `PasswordRequiredException` pide la contraseña al importarlo.
 
-## Publicar una versión
-
-1. **Llave de subida.** Créala una sola vez y guarda una copia fuera del equipo:
-   `keytool -genkeypair -v -keystore gap-upload.jks -alias gap -keyalg RSA -keysize 2048 -validity 10000`.
-   Después pasa sus datos con variables de entorno `GAP_KEYSTORE_FILE`, `GAP_KEYSTORE_PASSWORD`, `GAP_KEY_ALIAS` y `GAP_KEY_PASSWORD`, o con un archivo `keystore.properties` en esta carpeta (no se versiona) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Sin ellos, el release sale sin firmar.
-2. **IDs reales de AdMob.** Defínelos como variables de entorno: `GAP_ADMOB_APP_ID`, `GAP_ADMOB_BANNER_ID` y `GAP_ADMOB_INTERSTITIAL_ID` (también valen las propiedades Gradle `gap.admob.appId`, `gap.admob.bannerId` y `gap.admob.interstitialId`). El release se niega a compilar si faltan o si son los IDs de prueba de Google. Los builds debug siempre usan los de prueba.
-3. **Compilar el AAB** (el formato que pide Google Play): `./build.sh :app:bundleRelease` (ejecuta Gradle en Docker y le pasa las variables de arriba; la llave `.jks` debe estar dentro de esta carpeta). Guía completa, paso a paso: [`docs/PUBLICAR.md`](docs/PUBLICAR.md). Sube `app/build/outputs/bundle/release/app-release.aab`.
-4. Sube `versionCode` en `app/build.gradle.kts` en cada versión.
-
 ## Notas de diseño
 
 - Los archivos se leen y escriben con el selector del sistema (SAF): no se piden permisos de almacenamiento.
 - PDF cifrado: se pide la contraseña al importarlo y se trabaja sobre una copia descifrada en caché (se borra al arrancar la app).
-- Mejoras respecto a `sbj-pdf`: marca de agua centrada en cada página, rotación solo en múltiplos de 90°, compresión que reescala y no sustituye imágenes si no ganan tamaño, selección de páginas flexible (`1-3, 5, 8-10`) y varias imágenes → PDF con orientación EXIF.
 - El código y los comentarios (KDoc) están en inglés; los textos que ve el usuario, en español.
