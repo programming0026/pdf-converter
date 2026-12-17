@@ -5,7 +5,7 @@ import com.juniverse.gap.pdf.model.InvalidInputException
 import java.io.File
 
 /**
- * Input validations shared by the services of the engine (equivalent to `ValidatorUtil` in sbj-pdf).
+ * Input validations shared by the services of the engine.
  * Every failure is reported as an [InvalidInputException].
  *
  * @author Java Universe

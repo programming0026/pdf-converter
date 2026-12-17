@@ -15,7 +15,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Page organization and editing (logic ported from `PdfEditServiceImpl` in sbj-pdf).
+ * Page organization and editing.
  *
  * @author Java Universe
  */
@@ -34,7 +34,6 @@ class PdfEditService {
      * @param angle the rotation in degrees, a multiple of 90
      * @param pages the pages to rotate (1-based), or null for all
      * @param password the password of the source, if any
-     * @throws InvalidInputException if the angle is not a multiple of 90
      */
     fun rotate(input: File, output: File, angle: Int, pages: Set<Int>? = null, password: String = "") {
         PdfValidator.ensure(angle % 90 == 0) { "El ángulo debe ser múltiplo de 90°" }
@@ -55,7 +54,6 @@ class PdfEditService {
      * @param output the file the new PDF is written to
      * @param pages the pages to extract (1-based)
      * @param password the password of the source, if any
-     * @throws InvalidInputException if the page list is empty or outside the document
      */
     fun extractPages(input: File, output: File, pages: List<Int>, password: String = "") {
         PdfFiles.open(input, password).use { source ->
@@ -72,7 +70,6 @@ class PdfEditService {
      *
      * @param inputs the PDFs to merge, in order
      * @param output the file the merged PDF is written to
-     * @throws InvalidInputException if fewer than two PDFs are given
      */
     fun merge(inputs: List<File>, output: File) {
         PdfValidator.ensure(inputs.size >= 2) { "Selecciona al menos dos PDF" }
@@ -92,7 +89,6 @@ class PdfEditService {
      * @param pagesPerFile the pages of each part, at least 1
      * @param password the password of the source, if any
      * @return the created files, in order
-     * @throws InvalidInputException if `pagesPerFile` is less than 1
      */
     fun splitByPages(
         input: File,
@@ -129,7 +125,6 @@ class PdfEditService {
      * @param maxBytes the maximum size of each part
      * @param password the password of the source, if any
      * @return the created files, in order
-     * @throws InvalidInputException if `maxBytes` is not positive
      */
     fun splitByMaxSize(
         input: File,
@@ -153,7 +148,6 @@ class PdfEditService {
             var first = 0
             while (first < totalPages) {
                 var pages = min(pagesPerFile, totalPages - first)
-                // The final name depends on how many parts there are, which is only known at the end.
                 val file = File(outputDir, "${baseName}_parte_${parts.size + 1}$PART_SUFFIX")
                 writePart(source, first, pages, file)
                 while (file.length() > maxBytes && pages > 1) {
@@ -204,7 +198,6 @@ class PdfEditService {
      * @param output the file the result is written to
      * @param options the text, angle, opacity and size of the watermark
      * @param password the password of the source, if any
-     * @throws InvalidInputException if the text has nothing printable or has characters that cannot be drawn
      */
     fun watermark(input: File, output: File, options: WatermarkOptions, password: String = "") {
         val text = WatermarkLayout.toWinAnsi(options.text)
@@ -215,7 +208,6 @@ class PdfEditService {
             for (page in doc.pages) {
                 val box = page.cropBox ?: page.mediaBox
                 val widthPerPoint = font.getStringWidth(text) / 1000f
-                // A long text is shrunk so that, once rotated, it stays inside the page.
                 val fontSize = WatermarkLayout.fitFontSize(
                     options.fontSize, widthPerPoint, box.width, box.height, options.angle,
                 )

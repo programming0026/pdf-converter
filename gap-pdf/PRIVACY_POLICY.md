@@ -1,12 +1,12 @@
 # Política de privacidad de PDF Studio
 
-**Última actualización:** 2 de diciembre de 2026
+**Última actualización:** 17 de diciembre de 2026
 
 PDF Studio ("la app") es una aplicación para Android que ofrece herramientas para trabajar con archivos PDF. Esta política explica qué información se trata cuando la usas.
 
 ## 1. Tus archivos se quedan en tu dispositivo
 
-Todas las herramientas (combinar, dividir, extraer páginas, rotar, comprimir, marca de agua, proteger o quitar contraseña, convertir entre PDF e imágenes, extraer texto, OCR, PDF a DOCX y PDF a Markdown) se ejecutan **localmente en tu dispositivo**.
+Todas las herramientas (combinar, dividir, extraer páginas, rotar, comprimir, marca de agua, proteger o quitar contraseña, convertir entre PDF e imágenes, y extraer texto) se ejecutan **localmente en tu dispositivo**.
 
 - Los PDF, imágenes y resultados **no se suben a ningún servidor** nuestro ni de terceros.
 - Las contraseñas que escribes para abrir, proteger o desproteger un PDF se usan solo en el dispositivo y no se almacenan ni se envían.
@@ -30,7 +30,7 @@ La app muestra anuncios mediante **Google AdMob**. Para ello usa el permiso de I
 
 Estos datos los trata Google conforme a su política: <https://policies.google.com/privacy> y <https://policies.google.com/technologies/partner-sites>. Nosotros no accedemos a ellos de forma individual.
 
-**Consentimiento.** En las regiones donde la ley lo exige (Espacio Económico Europeo, Reino Unido y otras) la app muestra un formulario de consentimiento (Google UMP) para que aceptes o rechaces anuncios personalizados. Puedes cambiar tu elección más adelante cuando la app lo ofrezca.
+**Consentimiento.** En las regiones donde la ley lo exige (Espacio Económico Europeo, Reino Unido y otras) la app muestra un formulario de consentimiento (Google UMP) para que aceptes o rechaces anuncios personalizados. Puedes cambiar tu elección en cualquier momento desde la pantalla principal, en **Opciones de privacidad**.
 
 **Control del dispositivo.** Puedes restablecer o eliminar el identificador de publicidad en *Ajustes de Android → Google → Anuncios*, y optar por no recibir anuncios personalizados.
 
@@ -56,4 +56,4 @@ Podemos actualizar esta política. La fecha de arriba indica la última revisió
 
 ## 9. Contacto
 
-[Java Universe] · [programacion0026@gmail.com]
+Java Universe · programacion0026@gmail.com

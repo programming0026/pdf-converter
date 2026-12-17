@@ -22,7 +22,7 @@ import kotlin.math.min
 import androidx.core.graphics.createBitmap
 
 /**
- * Images ↔ PDF (ported from `PdfConversionServiceImpl`, now with several images and EXIF).
+ * Images to PDF.
  *
  * @author Java Universe
  */

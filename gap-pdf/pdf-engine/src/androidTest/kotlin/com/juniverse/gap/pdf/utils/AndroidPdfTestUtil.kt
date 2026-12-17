@@ -18,8 +18,7 @@ import java.io.FileOutputStream
 import kotlin.random.Random
 
 /**
- * Builds the files of the instrumented tests: PDFs with real text, images and a "scanned" page that only has the
- * picture of a text, so the OCR has something to recognize.
+ * Builds the files of the instrumented tests: PDFs with real text, images and text images.
  *
  * @author Java Universe
  */
@@ -115,7 +114,6 @@ object AndroidPdfTestUtil {
                 (((x + y) * 255 / (2 * side)) + noise).coerceIn(0, 255),
             )
         }
-        // Without alpha channel, a PDF stores the image without a soft mask.
         return Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888).apply { setHasAlpha(withAlphaChannel) }
     }
 

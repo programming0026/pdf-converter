@@ -33,9 +33,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +47,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import com.juniverse.gap.GapApplication
 import com.juniverse.gap.ads.BannerAd
+import com.juniverse.gap.ads.findActivity
 import com.juniverse.gap.tools.Category
 import com.juniverse.gap.tools.ToolCatalog
 import com.juniverse.gap.tools.ToolSpec
@@ -109,11 +117,12 @@ fun HomeScreen(onToolClick: (ToolSpec) -> Unit, onOpenPdf: () -> Unit, onToggleT
             item {
                 Text(
                     "PDF Studio · Tus archivos se procesan en el dispositivo",
-                    Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    Modifier.fillMaxWidth().padding(top = 16.dp),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            item { PrivacyLinks() }
         }
     }
 }
@@ -215,6 +224,31 @@ private fun ToolCard(tool: ToolSpec, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(tool.title, style = MaterialTheme.typography.titleMedium)
                 Text(tool.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private const val PRIVACY_POLICY_URL = "https://github.com/programming0026/pdf-converter/blob/main/gap-pdf/PRIVACY_POLICY.md"
+
+/** Footer links: the privacy policy and, where the law requires it, the ads consent options. */
+@Composable
+private fun PrivacyLinks() {
+    val context = LocalContext.current
+    val app = context.applicationContext as GapApplication
+    val optionsRequired by app.ads.privacyOptionsRequired.collectAsState()
+
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
+        TextButton(onClick = {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL)))
+            } catch (_: ActivityNotFoundException) {
+                // No browser installed: nothing to open.
+            }
+        }) { Text("Política de privacidad", style = MaterialTheme.typography.bodySmall) }
+        if (optionsRequired) {
+            TextButton(onClick = { context.findActivity()?.let { app.ads.showPrivacyOptions(it) } }) {
+                Text("Opciones de privacidad", style = MaterialTheme.typography.bodySmall)
             }
         }
     }

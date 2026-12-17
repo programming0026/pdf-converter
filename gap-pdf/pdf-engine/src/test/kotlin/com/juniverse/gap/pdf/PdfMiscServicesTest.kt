@@ -27,13 +27,24 @@ class PdfMiscServicesTest {
     @get:Rule
     val folder = TemporaryFolder()
 
+    /**
+     * Creates the path of a new output file in the temporary folder.
+     *
+     * @return a file that does not exist yet
+     */
     private fun output(): File = File(folder.root, "out-${System.nanoTime()}.bin")
 
+    /**
+     * Checks that the page count of a PDF is read correctly.
+     */
     @Test
     fun pageCountReadsTheNumberOfPages() {
         assertEquals(3, PdfTextService().pageCount(pdfWithPageWidths(folder.root, 300f, 310f, 320f)))
     }
 
+    /**
+     * Checks that reading the text of pages outside the document, or of none, is rejected.
+     */
     @Test
     fun extractTextRejectsPagesOutsideTheDocument() {
         val source = pdfWithPageWidths(folder.root, 300f, 310f)
@@ -42,6 +53,9 @@ class PdfMiscServicesTest {
         assertThrows(InvalidInputException::class.java) { PdfTextService().extractText(source, emptyList()) }
     }
 
+    /**
+     * Checks that the ZIP archive keeps the name and the content of each file, in order.
+     */
     @Test
     fun zipKeepsTheNamesAndTheContentOfEveryFile() {
         val a = folder.newFile("a.txt").apply { writeText("alpha") }
@@ -57,6 +71,9 @@ class PdfMiscServicesTest {
         }
     }
 
+    /**
+     * Checks that a PDF without images is returned unchanged, with no savings and with progress reported per page.
+     */
     @Test
     fun compressingADocumentWithoutImagesReturnsTheOriginalAndSavesNothing() {
         val source = pdfWithStrokes(folder.root, 50, 50)
@@ -72,6 +89,9 @@ class PdfMiscServicesTest {
         assertEquals(2, pageCount(out))
     }
 
+    /**
+     * Checks that compressing a file that is not a PDF is rejected.
+     */
     @Test
     fun compressRejectsFilesThatAreNotPdf() {
         val notPdf = folder.newFile("note.pdf").apply { writeText("hello") }
@@ -79,6 +99,9 @@ class PdfMiscServicesTest {
         assertThrows(InvalidInputException::class.java) { PdfOptimizeService().compress(notPdf, output()) }
     }
 
+    /**
+     * Checks that the saved bytes are never negative, even if the result is bigger than the original.
+     */
     @Test
     fun compressionResultNeverReportsNegativeSavings() {
         assertEquals(0L, CompressionResult(100, 150).savedBytes)

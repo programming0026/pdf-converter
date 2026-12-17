@@ -37,7 +37,6 @@ object PdfFiles {
      * @param file the PDF to open
      * @param password the password, empty if the PDF is not protected
      * @return the opened document; the caller must close it
-     * @throws InvalidInputException if the file is not a PDF
      * @throws PasswordRequiredException if the password is missing or wrong
      * @throws IOException if the file cannot be read
      */
@@ -56,7 +55,6 @@ object PdfFiles {
      *
      * @param file the PDF to check
      * @return true if it is protected
-     * @throws InvalidInputException if the file is not a PDF
      */
     fun needsPassword(file: File): Boolean {
         PdfValidator.validatePdf(file)

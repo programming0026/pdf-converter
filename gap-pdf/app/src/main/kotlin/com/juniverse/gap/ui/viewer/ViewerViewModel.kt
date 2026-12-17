@@ -11,7 +11,6 @@ import com.juniverse.gap.GapApplication
 import com.juniverse.gap.pdf.PdfPageRenderer
 import com.juniverse.gap.pdf.model.PasswordRequiredException
 import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -92,7 +91,7 @@ class ViewerViewModel(app: Application, handle: SavedStateHandle) : AndroidViewM
         viewModelScope.launch {
             try {
                 val unlocked = withContext(Dispatchers.IO) {
-                    File(gap.fileStore.inputsDir, "${UUID.randomUUID()}_$name").also {
+                    gap.fileStore.newInputFile(name).also {
                         gap.engines.security.unlock(input, it, password)
                     }
                 }

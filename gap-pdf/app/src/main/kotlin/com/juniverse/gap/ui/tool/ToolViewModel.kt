@@ -15,9 +15,7 @@ import com.juniverse.gap.tools.ToolEnv
 import com.juniverse.gap.tools.ToolOutput
 import com.juniverse.gap.tools.ToolSpec
 import com.juniverse.gap.tools.Values
-import com.juniverse.gap.work.KeepAliveService
 import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
@@ -184,7 +182,7 @@ class ToolViewModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
         viewModelScope.launch {
             val unlocked = withContext(Dispatchers.IO) {
                 try {
-                    val target = File(gap.fileStore.inputsDir, "${UUID.randomUUID()}_${pending.name}")
+                    val target = gap.fileStore.newInputFile(pending.name)
                     gap.engines.security.unlock(pending.file, target, password)
                     pending.file.delete()
                     InputItem(pending.name, target, pageCountOrNull(target, true))
@@ -252,8 +250,6 @@ class ToolViewModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
         }
 
         _state.update { it.copy(running = true, progress = null, error = null, fieldErrors = emptySet(), result = null) }
-        // Keeps the process alive if the user leaves the app during a long operation.
-        KeepAliveService.begin(getApplication(), spec.title)
         job = viewModelScope.launch {
             val ctx = coroutineContext
             try {
@@ -279,7 +275,6 @@ class ToolViewModel(app: Application, handle: SavedStateHandle) : AndroidViewMod
             } catch (e: Exception) {
                 _state.update { it.copy(error = "No se pudo completar la operación: ${e.message ?: e.javaClass.simpleName}") }
             } finally {
-                KeepAliveService.end(getApplication())
                 _state.update { it.copy(running = false, progress = null) }
             }
         }

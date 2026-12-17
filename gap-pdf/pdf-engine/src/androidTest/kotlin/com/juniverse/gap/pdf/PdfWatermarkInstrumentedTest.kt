@@ -32,6 +32,11 @@ class PdfWatermarkInstrumentedTest {
         val xs = mutableListOf<Float>()
         val ys = mutableListOf<Float>()
 
+        /**
+         * Records where each glyph starts, then continues with the normal extraction.
+         *
+         * @param text the position of the glyph
+         */
         override fun processTextPosition(text: TextPosition) {
             xs += text.textMatrix.translateX
             ys += text.textMatrix.translateY
@@ -39,9 +44,19 @@ class PdfWatermarkInstrumentedTest {
         }
     }
 
+    /**
+     * Applies a watermark to a PDF.
+     *
+     * @param source the PDF to mark
+     * @param options the watermark options
+     * @return the marked PDF
+     */
     private fun watermarked(source: File, options: WatermarkOptions): File =
         File(dir, "out-${System.nanoTime()}.pdf").also { edit.watermark(source, it, options) }
 
+    /**
+     * Checks that the watermark is on every page and the original text is kept.
+     */
     @Test
     fun theWatermarkIsOnEveryPageAndTheOriginalTextIsKept() {
         val out = watermarked(textPdf(dir, "First page", "Second page"), WatermarkOptions("CONFIDENCIAL"))
@@ -56,6 +71,9 @@ class PdfWatermarkInstrumentedTest {
         assertTrue("Second page" in text.extractText(out, listOf(2)))
     }
 
+    /**
+     * Checks that the glyphs of a long watermark stay inside the page at several angles.
+     */
     @Test
     fun aLongTextAtAnyAngleStaysInsideThePage() {
         val long = "DOCUMENTO CONFIDENCIAL - NO DISTRIBUIR"
@@ -75,6 +93,9 @@ class PdfWatermarkInstrumentedTest {
         }
     }
 
+    /**
+     * Checks that accents and curly quotes are drawn without failing.
+     */
     @Test
     fun accentsAndCurlyQuotesAreDrawn() {
         val out = watermarked(textPdf(dir, "Page"), WatermarkOptions("“Año” – €"))
@@ -82,6 +103,9 @@ class PdfWatermarkInstrumentedTest {
         assertEquals(1, text.pageCount(out))
     }
 
+    /**
+     * Checks that characters that cannot be drawn are rejected and no file is written.
+     */
     @Test
     fun charactersThatCannotBeDrawnAreRejectedAndNothingIsWritten() {
         val out = File(dir, "never.pdf")
@@ -93,6 +117,9 @@ class PdfWatermarkInstrumentedTest {
         assertTrue(!out.exists())
     }
 
+    /**
+     * Checks that a blank watermark text is rejected.
+     */
     @Test
     fun aBlankTextIsRejected() {
         assertThrows(InvalidInputException::class.java) {

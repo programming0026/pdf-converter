@@ -15,6 +15,7 @@ import java.io.File
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.max
+import androidx.core.graphics.scale
 
 /**
  * Compression by shrinking and recompressing the images of the PDF.
@@ -53,7 +54,6 @@ class PdfOptimizeService {
             doc.save(output)
         }
 
-        // If optimizing did not help, return the original as is.
         if (output.length() >= input.length() && password.isEmpty()) {
             input.copyTo(output, overwrite = true)
         }
@@ -104,7 +104,6 @@ class PdfOptimizeService {
      * @return the new image, or null if it cannot or should not be replaced
      */
     private fun recompress(doc: PDDocument, image: PDImageXObject, level: CompressionLevel): PDImageXObject? {
-        // A stencil has no color to recompress, and a color key mask depends on exact colors, which JPEG changes.
         if (image.isStencil || image.cosObject.getDictionaryObject(COSName.MASK) is COSArray) return null
         return runCatching { shrink(doc, image, level) }.getOrNull()
     }
@@ -119,18 +118,15 @@ class PdfOptimizeService {
      * @return the new image, or null if it is not smaller than the original
      */
     private fun shrink(doc: PDDocument, image: PDImageXObject, level: CompressionLevel): PDImageXObject? {
-        // A huge image is decoded already reduced, never to less than the final size, so it needs less memory.
         val subsampling = max(1, max(image.width, image.height) / level.maxImageSide)
         val original = (if (subsampling > 1) image.getImage(null, subsampling) else image.image) ?: return null
         var working = original
         val longSide = max(original.width, original.height)
         if (longSide > level.maxImageSide) {
             val ratio = level.maxImageSide.toFloat() / longSide
-            working = Bitmap.createScaledBitmap(
-                original,
+            working = original.scale(
                 (original.width * ratio).toInt().coerceAtLeast(1),
                 (original.height * ratio).toInt().coerceAtLeast(1),
-                true,
             )
         }
 

@@ -23,16 +23,6 @@ class Settings(private val context: Context) {
 
     val darkTheme: Flow<Boolean?> = context.dataStore.data.map { it[darkKey] }
 
-    private val notificationsAskedKey = booleanPreferencesKey("notifications_asked")
-
-    /** Whether the user was already asked for the notification permission (it is asked only once). */
-    val notificationsAsked: Flow<Boolean> = context.dataStore.data.map { it[notificationsAskedKey] ?: false }
-
-    /** Remembers that the user was asked for the notification permission. */
-    suspend fun markNotificationsAsked() {
-        context.dataStore.edit { it[notificationsAskedKey] = true }
-    }
-
     /**
      * Saves the theme chosen by the user.
      *

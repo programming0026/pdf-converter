@@ -27,18 +27,40 @@ class PdfSecurityServiceTest {
 
     private val security = PdfSecurityService()
 
+    /**
+     * Creates a plain two-page PDF.
+     *
+     * @return the PDF
+     */
     private fun pdf(): File = pdfWithPageWidths(folder.root, 300f, 310f)
 
+    /**
+     * Creates the path of a new output file in the temporary folder.
+     *
+     * @return a file that does not exist yet
+     */
     private fun output(): File = File(folder.root, "out-${System.nanoTime()}.pdf")
 
+    /**
+     * Creates a copy of a PDF protected with a password.
+     *
+     * @param password the password that opens the copy
+     * @return the protected PDF
+     */
     private fun protectedPdf(password: String = "secret"): File =
         output().also { security.protect(pdf(), it, password) }
 
+    /**
+     * Checks that a PDF without a password is not reported as protected.
+     */
     @Test
     fun aPlainPdfIsNotProtected() {
         assertFalse(security.isProtected(pdf()))
     }
 
+    /**
+     * Checks that a protected PDF opens only with the right password.
+     */
     @Test
     fun protectingNeedsThePasswordToOpenTheDocument() {
         val locked = protectedPdf()
@@ -49,11 +71,17 @@ class PdfSecurityServiceTest {
         PdfFiles.open(locked, "secret").use { assertEquals(2, it.numberOfPages) }
     }
 
+    /**
+     * Checks that a blank password is rejected.
+     */
     @Test
     fun protectRejectsABlankPassword() {
         assertThrows(InvalidInputException::class.java) { security.protect(pdf(), output(), "   ") }
     }
 
+    /**
+     * Checks that the printing, copying and modifying permissions chosen by the user are applied.
+     */
     @Test
     fun protectAppliesThePermissionsChosenByTheUser() {
         val out = output()
@@ -68,6 +96,9 @@ class PdfSecurityServiceTest {
         }
     }
 
+    /**
+     * Checks that unlocking writes a copy that opens without a password and keeps its pages.
+     */
     @Test
     fun unlockWritesACopyThatOpensWithoutPassword() {
         val unlocked = output()
@@ -78,6 +109,9 @@ class PdfSecurityServiceTest {
         assertEquals(2, pageCount(unlocked))
     }
 
+    /**
+     * Checks that unlocking with a wrong password fails.
+     */
     @Test
     fun unlockWithAWrongPasswordFails() {
         assertThrows(PasswordRequiredException::class.java) {
@@ -85,6 +119,9 @@ class PdfSecurityServiceTest {
         }
     }
 
+    /**
+     * Checks that asking whether a file that is not a PDF is protected is rejected.
+     */
     @Test
     fun isProtectedRejectsFilesThatAreNotPdf() {
         val notPdf = folder.newFile("note.pdf").apply { writeText("hello") }

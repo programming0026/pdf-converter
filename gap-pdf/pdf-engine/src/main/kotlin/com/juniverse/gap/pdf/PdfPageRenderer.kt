@@ -9,13 +9,14 @@ import java.io.Closeable
 import java.io.File
 import kotlin.math.min
 import kotlin.math.roundToInt
+import androidx.core.graphics.createBitmap
+import kotlin.math.sqrt
 
 /**
  * Android's native renderer (much faster than PdfBox's).
  * It needs an unencrypted PDF: use [PdfSecurityService.unlock] first if needed.
  *
  * @param file the PDF to render
- * @throws InvalidInputException if the file is not a PDF
  *
  * @author Java Universe
  */
@@ -41,10 +42,10 @@ class PdfPageRenderer(file: File) : Closeable {
         renderer.openPage(pageIndex).use { page ->
             var scale = dpi / 72f
             val pixels = page.width.toDouble() * scale * page.height * scale
-            if (pixels > maxPixels) scale *= Math.sqrt(maxPixels / pixels).toFloat()
+            if (pixels > maxPixels) scale *= sqrt(maxPixels / pixels).toFloat()
             val width = (page.width * scale).roundToInt().coerceAtLeast(1)
             val height = (page.height * scale).roundToInt().coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(width, height)
             Canvas(bitmap).drawColor(Color.WHITE)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             return bitmap
@@ -62,7 +63,7 @@ class PdfPageRenderer(file: File) : Closeable {
         renderer.openPage(pageIndex).use { page ->
             val width = min(targetWidth, MAX_SIDE)
             val height = (width.toFloat() * page.height / page.width).roundToInt().coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(width, height)
             Canvas(bitmap).drawColor(Color.WHITE)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             return bitmap

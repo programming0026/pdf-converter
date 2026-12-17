@@ -25,10 +25,24 @@ class PdfEditServiceTest {
 
     private val edit = PdfEditService()
 
+    /**
+     * Creates a PDF with one page per width.
+     *
+     * @param widths the width of each page, which tells the pages apart
+     * @return the PDF
+     */
     private fun pdf(vararg widths: Float): File = pdfWithPageWidths(folder.root, *widths)
 
+    /**
+     * Creates the path of a new output file in the temporary folder.
+     *
+     * @return a file that does not exist yet
+     */
     private fun output(): File = File(folder.root, "out-${System.nanoTime()}.pdf")
 
+    /**
+     * Checks that every page is rotated when no page selection is given.
+     */
     @Test
     fun rotateTurnsEveryPageWhenNoPagesAreGiven() {
         val out = output()
@@ -38,6 +52,9 @@ class PdfEditServiceTest {
         assertEquals(listOf(90, 90, 90), rotations(out))
     }
 
+    /**
+     * Checks that only the selected pages are rotated.
+     */
     @Test
     fun rotateOnlyTurnsTheSelectedPages() {
         val out = output()
@@ -47,6 +64,9 @@ class PdfEditServiceTest {
         assertEquals(listOf(0, 180, 0), rotations(out))
     }
 
+    /**
+     * Checks that a new rotation is added to the one the page already has.
+     */
     @Test
     fun rotateAddsToTheRotationThePageAlreadyHas() {
         val first = output()
@@ -58,6 +78,9 @@ class PdfEditServiceTest {
         assertEquals(listOf(0, 90), rotations(second))
     }
 
+    /**
+     * Checks that a negative angle is accepted and the final rotation stays between 0 and 359.
+     */
     @Test
     fun rotateAcceptsNegativeAnglesAndKeepsTheResultBetween0And359() {
         val out = output()
@@ -67,6 +90,9 @@ class PdfEditServiceTest {
         assertEquals(listOf(270), rotations(out))
     }
 
+    /**
+     * Checks that an angle that is not a multiple of 90 is rejected before any file is written.
+     */
     @Test
     fun rotateRejectsAnglesThatAreNotMultiplesOf90WithoutWritingAnything() {
         val out = output()
@@ -76,6 +102,9 @@ class PdfEditServiceTest {
         assertFalse(out.exists())
     }
 
+    /**
+     * Checks that rotating a file that is not a PDF is rejected.
+     */
     @Test
     fun rotateRejectsFilesThatAreNotPdf() {
         val notPdf = folder.newFile("note.pdf").apply { writeText("hello") }
@@ -83,6 +112,9 @@ class PdfEditServiceTest {
         assertThrows(InvalidInputException::class.java) { edit.rotate(notPdf, output(), 90) }
     }
 
+    /**
+     * Checks that the extracted document has the requested pages in the requested order.
+     */
     @Test
     fun extractPagesKeepsTheRequestedPagesInTheRequestedOrder() {
         val out = output()
@@ -92,6 +124,9 @@ class PdfEditServiceTest {
         assertEquals(listOf(320f, 300f), pageWidths(out))
     }
 
+    /**
+     * Checks that an empty selection and pages outside the document are rejected.
+     */
     @Test
     fun extractPagesRejectsAnEmptySelectionAndPagesOutsideTheDocument() {
         val source = pdf(300f, 310f)
@@ -101,6 +136,9 @@ class PdfEditServiceTest {
         assertThrows(InvalidInputException::class.java) { edit.extractPages(source, output(), listOf(0)) }
     }
 
+    /**
+     * Checks that the merged document has the pages of every source in the given order.
+     */
     @Test
     fun mergeJoinsTheDocumentsInTheGivenOrder() {
         val out = output()
@@ -110,12 +148,18 @@ class PdfEditServiceTest {
         assertEquals(listOf(300f, 310f, 400f, 500f, 510f), pageWidths(out))
     }
 
+    /**
+     * Checks that merging fewer than two documents is rejected.
+     */
     @Test
     fun mergeNeedsAtLeastTwoDocuments() {
         assertThrows(InvalidInputException::class.java) { edit.merge(listOf(pdf(300f)), output()) }
         assertThrows(InvalidInputException::class.java) { edit.merge(emptyList(), output()) }
     }
 
+    /**
+     * Checks that the source files keep their pages after being merged.
+     */
     @Test
     fun mergeKeepsTheSourcesUntouched() {
         val a = pdf(300f)

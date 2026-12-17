@@ -29,8 +29,16 @@ class PdfConversionInstrumentedTest {
     private val conversion = PdfConversionService()
     private val dir = newDir()
 
+    /**
+     * Creates the path of a new output PDF.
+     *
+     * @return a file that does not exist yet
+     */
     private fun output() = File(dir, "out-${System.nanoTime()}.pdf")
 
+    /**
+     * Checks that each image gets its own A4 page, in the orientation of the image, and that progress is reported.
+     */
     @Test
     fun imagesToPdfCreatesOneA4PageForEachImageUsingTheOrientationOfTheImage() {
         val landscape = textImage(dir, "WIDE", 400, 200)
@@ -48,6 +56,9 @@ class PdfConversionInstrumentedTest {
         assertEquals(listOf(0.5f, 1f), progress)
     }
 
+    /**
+     * Checks that the original-size mode makes the page as big as the image.
+     */
     @Test
     fun imagesToPdfCanKeepTheOriginalSizeOfTheImage() {
         val out = output()
@@ -60,6 +71,9 @@ class PdfConversionInstrumentedTest {
         }
     }
 
+    /**
+     * Checks that an empty list and files that are not images are rejected.
+     */
     @Test
     fun imagesToPdfRejectsAnEmptyListAndFilesThatAreNotImages() {
         val notImage = File(dir, "note.png").apply { writeText("hello") }
@@ -68,6 +82,9 @@ class PdfConversionInstrumentedTest {
         assertThrows(InvalidInputException::class.java) { conversion.imagesToPdf(listOf(notImage), output()) }
     }
 
+    /**
+     * Checks that an image with transparency is flattened over white and converted without failing.
+     */
     @Test
     fun imagesToPdfFlattensTransparencyOverWhite() {
         val transparent = savePng(dir, android.graphics.Bitmap.createBitmap(50, 50, android.graphics.Bitmap.Config.ARGB_8888))
@@ -78,6 +95,9 @@ class PdfConversionInstrumentedTest {
         assertEquals(1, PDDocument.load(out).use { it.numberOfPages })
     }
 
+    /**
+     * Checks that each page becomes a numbered image with the size of the page.
+     */
     @Test
     fun pdfToImagesCreatesOneNumberedFileForEachPage() {
         val source = textPdf(dir, "one", "two", "three")
@@ -87,11 +107,13 @@ class PdfConversionInstrumentedTest {
         assertEquals(listOf("doc_1.jpg", "doc_2.jpg", "doc_3.jpg"), images.map { it.name })
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(images[0].absolutePath, bounds)
-        // PdfRenderer reports the size of a page in whole points, so A4 may be a pixel off.
         assertEquals(595.0, bounds.outWidth.toDouble(), 1.0)
         assertEquals(842.0, bounds.outHeight.toDouble(), 1.0)
     }
 
+    /**
+     * Checks that page numbers are zero-padded for ten pages or more and that the PNG format is supported.
+     */
     @Test
     fun pdfToImagesPadsThePageNumbersAndSupportsPng() {
         val source = textPdf(dir, *Array(10) { "page ${it + 1}" })
@@ -102,6 +124,9 @@ class PdfConversionInstrumentedTest {
         assertEquals("doc_10.png", images.last().name)
     }
 
+    /**
+     * Checks that the progress is reported once per page.
+     */
     @Test
     fun pdfToImagesReportsTheProgressOfEachPage() {
         val progress = mutableListOf<Float>()
@@ -111,6 +136,9 @@ class PdfConversionInstrumentedTest {
         assertEquals(listOf(0.5f, 1f), progress)
     }
 
+    /**
+     * Checks that a resolution below 72 or above 600 DPI is rejected.
+     */
     @Test
     fun pdfToImagesRejectsResolutionsOutsideTheSupportedRange() {
         val source = textPdf(dir, "a")
@@ -119,6 +147,9 @@ class PdfConversionInstrumentedTest {
         assertThrows(InvalidInputException::class.java) { conversion.pdfToImages(source, File(dir, "p"), "d", 601) }
     }
 
+    /**
+     * Checks that the renderer reduces the resolution of a page that would exceed the pixel limit.
+     */
     @Test
     fun theRendererShrinksPagesThatWouldNeedTooMuchMemory() {
         val source = textPdf(dir, "a")
@@ -131,6 +162,9 @@ class PdfConversionInstrumentedTest {
         }
     }
 
+    /**
+     * Checks that a photo converted to PDF and back to an image produces a non-empty image.
+     */
     @Test
     fun aPhotoSurvivesTheRoundTripThroughPdf() {
         val pdf = output()

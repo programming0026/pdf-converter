@@ -17,7 +17,6 @@ class PdfTextService {
      * @param pages the pages to read, or null for all
      * @param password the password of the PDF, if any
      * @return the extracted text
-     * @throws InvalidInputException if the pages are outside the document
      */
     fun extractText(input: File, pages: List<Int>? = null, password: String = ""): String =
         PdfFiles.open(input, password).use { doc ->

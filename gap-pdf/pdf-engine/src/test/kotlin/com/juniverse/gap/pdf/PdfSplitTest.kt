@@ -24,10 +24,25 @@ class PdfSplitTest {
 
     private val edit = PdfEditService()
 
+    /**
+     * Creates a PDF with one page per stroke count; more strokes make a heavier page.
+     *
+     * @param strokes the number of strokes of each page
+     * @return the PDF
+     */
     private fun pdf(vararg strokes: Int): File = pdfWithStrokes(folder.root, *strokes)
 
+    /**
+     * Counts the pages of a PDF.
+     *
+     * @param file the PDF to read
+     * @return the number of pages
+     */
     private fun pagesOf(file: File): Int = pageCount(file)
 
+    /**
+     * Checks that splitting by pages creates the expected parts, named and ordered, with the rest in the last one.
+     */
     @Test
     fun splitByPagesCreatesTheExpectedPartsInOrder() {
         val parts = edit.splitByPages(pdf(10, 10, 10, 10, 10, 10, 10), folder.newFolder(), "doc", 3)
@@ -36,6 +51,9 @@ class PdfSplitTest {
         assertEquals(listOf(3, 3, 1), parts.map { pagesOf(it) })
     }
 
+    /**
+     * Checks that the part numbers are zero-padded when there are ten parts or more.
+     */
     @Test
     fun splitByPagesPadsThePartNumbersWhenThereAreTenOrMore() {
         val parts = edit.splitByPages(pdf(*IntArray(10) { 5 }), folder.newFolder(), "doc", 1)
@@ -44,6 +62,9 @@ class PdfSplitTest {
         assertEquals("doc_parte_10.pdf", parts.last().name)
     }
 
+    /**
+     * Checks that fewer than one page per file is rejected.
+     */
     @Test
     fun splitByPagesRejectsLessThanOnePagePerFile() {
         assertThrows(InvalidInputException::class.java) {
@@ -51,6 +72,9 @@ class PdfSplitTest {
         }
     }
 
+    /**
+     * Checks that every part fits in the size limit even when the pages have very different weights.
+     */
     @Test
     fun splitByMaxSizeKeepsEveryPartWithinTheLimitEvenWhenPagesWeighDifferently() {
         // 4 heavy pages followed by 16 light ones: the average size suggests 2 parts, but the first one
@@ -65,6 +89,9 @@ class PdfSplitTest {
         assertTrue(parts.size > 2)
     }
 
+    /**
+     * Checks that a document that already fits in the limit is delivered as a single, identical part.
+     */
     @Test
     fun splitByMaxSizeDeliversTheOriginalWhenItAlreadyFits() {
         val source = pdf(10, 10, 10)
@@ -75,6 +102,9 @@ class PdfSplitTest {
         assertArrayEquals(source.readBytes(), parts.single().readBytes())
     }
 
+    /**
+     * Checks that a page bigger than the limit is kept alone in its own part.
+     */
     @Test
     fun splitByMaxSizeKeepsAPageBiggerThanTheLimitOnItsOwn() {
         val parts = edit.splitByMaxSize(pdf(2000, 2000, 2000), folder.newFolder(), "doc", 1)
@@ -82,6 +112,9 @@ class PdfSplitTest {
         assertEquals(listOf(1, 1, 1), parts.map { pagesOf(it) })
     }
 
+    /**
+     * Checks that the parts are named in order and no temporary file is left in the folder.
+     */
     @Test
     fun splitByMaxSizeNamesThePartsWithoutLeavingTemporaryFiles() {
         val dir = folder.newFolder()
@@ -93,6 +126,9 @@ class PdfSplitTest {
         assertEquals("doc_parte_01.pdf", names.first())
     }
 
+    /**
+     * Checks that a size limit of zero or less is rejected.
+     */
     @Test
     fun splitByMaxSizeRejectsANonPositiveLimit() {
         assertThrows(InvalidInputException::class.java) {

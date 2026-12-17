@@ -1,4 +1,3 @@
 -keep class com.tom_roush.pdfbox.** { *; }
 -dontwarn com.tom_roush.pdfbox.**
 -dontwarn com.gemalto.jp2.**
--keep class com.googlecode.tesseract.android.** { *; }

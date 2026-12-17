@@ -1,13 +1,10 @@
 package com.juniverse.gap.tools
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.CallMerge
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
@@ -18,11 +15,8 @@ import androidx.compose.material.icons.filled.WaterDrop
 import com.juniverse.gap.pdf.PageSelection
 import com.juniverse.gap.pdf.PdfValidator
 import com.juniverse.gap.pdf.model.CompressionLevel
-import com.juniverse.gap.pdf.model.ConversionOptions
 import com.juniverse.gap.pdf.model.ImageFormat
 import com.juniverse.gap.pdf.model.ImagePageMode
-import com.juniverse.gap.pdf.model.OcrLanguage
-import com.juniverse.gap.pdf.model.OcrMode
 import com.juniverse.gap.pdf.model.PdfPermissions
 import com.juniverse.gap.pdf.model.WatermarkOptions
 import java.io.File
@@ -30,33 +24,6 @@ import kotlin.math.roundToInt
 
 private const val PDF = "application/pdf"
 private const val ZIP = "application/zip"
-
-private val OCR_MODES = listOf(
-    "AUTO" to "Automático (solo páginas escaneadas)",
-    "ALWAYS" to "Siempre (todas las páginas)",
-    "NEVER" to "Nunca (solo texto digital)",
-)
-private val OCR_LANGUAGES = listOf("spa+eng" to "Español + Inglés", "spa" to "Español", "eng" to "Inglés")
-
-/**
- * Builds the conversion options from the form values.
- *
- * @param v the form values
- * @return the conversion options
- */
-private fun conversionOptions(v: Values) = ConversionOptions(
-    pageSeparators = v.bool("pageSeparators"),
-    removePageNumbers = v.bool("removePageNumbers"),
-    ocrMode = OcrMode.valueOf(v.string("ocr")),
-    ocrLanguages = OcrLanguage.fromTesseractCode(v.string("lang")),
-)
-
-private val CONVERSION_FIELDS = listOf(
-    Field.Toggle("pageSeparators", "Separar páginas"),
-    Field.Toggle("removePageNumbers", "Eliminar números de página", default = true),
-    Field.Select("ocr", "Modo OCR", OCR_MODES, "AUTO"),
-    Field.Select("lang", "Idiomas OCR", OCR_LANGUAGES, "spa+eng"),
-)
 
 /**
  * One tool per feature. P0 → P2 according to the project backlog.
@@ -66,7 +33,6 @@ private val CONVERSION_FIELDS = listOf(
 object ToolCatalog {
 
     val tools: List<ToolSpec> = listOf(
-        // ---- P0 ----
         ToolSpec(
             id = "merge", title = "Combinar PDF",
             description = "Une varios PDF en un único documento, en el orden que elijas.",
@@ -165,7 +131,6 @@ object ToolCatalog {
             },
         ),
 
-        // ---- P1 ----
         ToolSpec(
             id = "extractText", title = "Extraer texto",
             description = "Obtén el texto del documento completo o de las páginas que elijas.",
@@ -178,7 +143,7 @@ object ToolCatalog {
                 val text = engines.text.extractText(files[0], pages)
                 val out = outFile(".txt")
                 out.writeText(text, Charsets.UTF_8)
-                val message = if (text.isBlank()) "No se encontró texto digital. Prueba la herramienta OCR." else "${text.length} caracteres extraídos"
+                val message = if (text.isBlank()) "No se encontró texto digital en el documento." else "${text.length} caracteres extraídos"
                 ToolOutput(out, "text/plain", message, text)
             },
         ),
@@ -254,44 +219,6 @@ object ToolCatalog {
                 ToolOutput(out, PDF, "Contraseña eliminada")
             },
         ),
-
-        // ---- P2 ----
-        ToolSpec(
-            id = "ocr", title = "OCR sin conexión",
-            description = "Reconoce el texto de documentos escaneados, sin enviar nada a internet.",
-            category = Category.CONVERT, icon = Icons.Filled.DocumentScanner, input = InputKind.PDF,
-            fields = listOf(
-                Field.Select("lang", "Idiomas", OCR_LANGUAGES, "spa+eng"),
-                Field.Select("ocr", "Modo", OCR_MODES.filter { it.first != "NEVER" }, "ALWAYS"),
-            ),
-            run = { files, v ->
-                val out = outFile("_ocr.txt")
-                val result = engines.ocrText.recognize(files[0], out, OcrLanguage.fromTesseractCode(v.string("lang")), OcrMode.valueOf(v.string("ocr")), onProgress = progress)
-                ToolOutput(out, "text/plain", "OCR aplicado a ${result.ocrPages.size} de ${result.pageCount} páginas", out.readText())
-            },
-        ),
-        ToolSpec(
-            id = "pdfToDocx", title = "PDF a DOCX",
-            description = "Convierte el PDF en un documento de Word editable, con OCR si es un escaneo.",
-            category = Category.CONVERT, icon = Icons.Filled.Article, input = InputKind.PDF,
-            fields = CONVERSION_FIELDS,
-            run = { files, v ->
-                val out = outFile(".docx")
-                val result = engines.docx.convert(files[0], out, conversionOptions(v), onProgress = progress)
-                ToolOutput(out, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", conversionMessage(result.pageCount, result.ocrPages.size))
-            },
-        ),
-        ToolSpec(
-            id = "pdfToMarkdown", title = "PDF a Markdown",
-            description = "Convierte el PDF en Markdown, con OCR para documentos escaneados.",
-            category = Category.CONVERT, icon = Icons.Filled.Code, input = InputKind.PDF,
-            fields = CONVERSION_FIELDS,
-            run = { files, v ->
-                val out = outFile(".md")
-                val result = engines.markdown.convert(files[0], out, conversionOptions(v), onProgress = progress)
-                ToolOutput(out, "text/markdown", conversionMessage(result.pageCount, result.ocrPages.size), out.readText())
-            },
-        ),
     )
 
     /**
@@ -301,16 +228,6 @@ object ToolCatalog {
      * @return the tool, or null if it does not exist
      */
     fun byId(id: String): ToolSpec? = tools.firstOrNull { it.id == id }
-
-    /**
-     * Builds the summary of a conversion.
-     *
-     * @param pages the number of converted pages
-     * @param ocrPages the number of pages that used OCR
-     * @return the message shown to the user
-     */
-    private fun conversionMessage(pages: Int, ocrPages: Int) =
-        if (ocrPages > 0) "$pages páginas convertidas ($ocrPages con OCR)" else "$pages páginas convertidas"
 }
 
 /**

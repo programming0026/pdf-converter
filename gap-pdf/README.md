@@ -8,7 +8,6 @@ App Android de herramientas PDF **100 % offline** (nombre en pantalla: **PDF Stu
 |---|---|
 | P0 | Abrir / visualizar / compartir PDF (también "Abrir con…"), Combinar, Dividir (por páginas o por tamaño), Extraer páginas, Rotar, Imágenes → PDF, PDF → imágenes |
 | P1 | Extraer texto, Comprimir, Marca de agua, Proteger / Quitar contraseña |
-| P2 | OCR sin conexión, PDF → DOCX, PDF → Markdown |
 
 ## Stack
 
@@ -19,7 +18,6 @@ App Android de herramientas PDF **100 % offline** (nombre en pantalla: **PDF Stu
 | Jetpack Compose + Material 3 + Navigation | UI |
 | PdfBox-Android 2.0.27 | Combinar, dividir, rotar, texto, marcas de agua, cifrado, compresión |
 | `android.graphics.pdf.PdfRenderer` | Visor y PDF → imágenes (render nativo, rápido) |
-| Tesseract4Android 4.9 | OCR offline (`spa` y `eng` incluidos en `pdf-engine/src/main/assets/tessdata`, variante *fast*) |
 | Google AdMob + UMP | Banner adaptativo + intersticial con frecuencia limitada y consentimiento GDPR |
 
 ## Módulos
@@ -39,10 +37,7 @@ pdf-engine/src/main/kotlin/com/juniverse/gap/pdf/
 ├── PdfValidator.kt            # validaciones de entrada (equivale a ValidatorUtil de sbj-pdf)
 ├── PageSelection.kt           # selección de páginas "1-3, 5, 8-10"
 ├── ZipService.kt
-├── convert/                   # PDF → Markdown / DOCX / texto con OCR
-├── ocr/OcrEngine.kt           # Tesseract
-├── text/                      # estructura del documento, escritores Markdown y DOCX
-└── model/                     # modelos, OcrLanguage, InvalidInputException…
+└── model/                     # modelos, InvalidInputException…
 
 app/src/main/kotlin/com/juniverse/gap/
 ├── MainActivity.kt · GapApplication.kt
@@ -60,23 +55,18 @@ Todas las entradas inválidas se reportan como `InvalidInputException` (hereda d
 - **Parámetros**: rango de páginas dentro del documento, DPI entre 72 y 600, tamaño y páginas por archivo ≥ 1, ángulo múltiplo de 90°, contraseña y texto de marca de agua no vacíos, al menos dos PDF para combinar.
 - **PDF cifrado**: `PasswordRequiredException` pide la contraseña al importarlo.
 
-## Idiomas del OCR
-
-`OcrLanguage` es el enum de idiomas admitidos (`SPANISH` → `spa`, `ENGLISH` → `eng`), igual que en la API. `OcrLanguage.toTesseractCode(...)` los une al formato de Tesseract (`spa+eng`). Para añadir un idioma: una constante nueva en el enum y su `*.traineddata` en `pdf-engine/src/main/assets/tessdata`.
-
 ## Publicar una versión
 
-1. **Llave de subida.** Crea un archivo `keystore.properties` en esta carpeta (no se versiona) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Si existe, el release sale firmado; si no, sale sin firmar. Guarda una copia de la llave fuera del equipo.
-2. **IDs reales de AdMob.** Defínelos en `~/.gradle/gradle.properties` (o con `-P`): `gap.admob.appId`, `gap.admob.bannerId` y `gap.admob.interstitialId`. El release se niega a compilar si faltan o si son los IDs de prueba de Google. Los builds debug siempre usan los de prueba.
-3. **Compilar el AAB** (el formato que pide Google Play): `./build.sh :app:bundleRelease`. Sube `app/build/outputs/bundle/release/app-release.aab`.
+1. **Llave de subida.** Créala una sola vez y guarda una copia fuera del equipo:
+   `keytool -genkeypair -v -keystore gap-upload.jks -alias gap -keyalg RSA -keysize 2048 -validity 10000`.
+   Después pasa sus datos con variables de entorno `GAP_KEYSTORE_FILE`, `GAP_KEYSTORE_PASSWORD`, `GAP_KEY_ALIAS` y `GAP_KEY_PASSWORD`, o con un archivo `keystore.properties` en esta carpeta (no se versiona) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Sin ellos, el release sale sin firmar.
+2. **IDs reales de AdMob.** Defínelos como variables de entorno: `GAP_ADMOB_APP_ID`, `GAP_ADMOB_BANNER_ID` y `GAP_ADMOB_INTERSTITIAL_ID` (también valen las propiedades Gradle `gap.admob.appId`, `gap.admob.bannerId` y `gap.admob.interstitialId`). El release se niega a compilar si faltan o si son los IDs de prueba de Google. Los builds debug siempre usan los de prueba.
+3. **Compilar el AAB** (el formato que pide Google Play): `./build.sh :app:bundleRelease` (ejecuta Gradle en Docker y le pasa las variables de arriba; la llave `.jks` debe estar dentro de esta carpeta). Guía completa, paso a paso: [`docs/PUBLICAR.md`](docs/PUBLICAR.md). Sube `app/build/outputs/bundle/release/app-release.aab`.
 4. Sube `versionCode` en `app/build.gradle.kts` en cada versión.
-
-Las bibliotecas nativas (Tesseract) deben estar alineadas a 16 KB, requisito de Google Play. Se comprueba leyendo los encabezados ELF de los `.so` de 64 bits del APK o del AAB (`p_align` ≥ 16384).
 
 ## Notas de diseño
 
 - Los archivos se leen y escriben con el selector del sistema (SAF): no se piden permisos de almacenamiento.
 - PDF cifrado: se pide la contraseña al importarlo y se trabaja sobre una copia descifrada en caché (se borra al arrancar la app).
 - Mejoras respecto a `sbj-pdf`: marca de agua centrada en cada página, rotación solo en múltiplos de 90°, compresión que reescala y no sustituye imágenes si no ganan tamaño, selección de páginas flexible (`1-3, 5, 8-10`) y varias imágenes → PDF con orientación EXIF.
-- PDF → DOCX es nativo (OOXML generado sin dependencias) y comparte con Markdown la detección de títulos y listas.
 - El código y los comentarios (KDoc) están en inglés; los textos que ve el usuario, en español.

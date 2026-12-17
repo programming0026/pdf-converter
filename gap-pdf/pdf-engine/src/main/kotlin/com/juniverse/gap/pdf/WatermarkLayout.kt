@@ -9,7 +9,7 @@ import kotlin.math.sin
 
 /**
  * The text and the size of a watermark: what is needed to draw it centered and inside the page, without depending
- * on a font, so it can be tested without Android (equivalent to the watermark placement of sbj-pdf).
+ * on a font, so it can be tested without Android.
  *
  * @author Java Universe
  */
@@ -41,7 +41,6 @@ object WatermarkLayout {
         val radians = Math.toRadians(angle.toDouble())
         val cosine = abs(cos(radians)).toFloat()
         val sine = abs(sin(radians)).toFloat()
-        // Space taken by the rotated text on each axis for a font size of 1 point.
         val extentX = widthPerPoint * cosine + CAP_HEIGHT_RATIO * sine
         val extentY = widthPerPoint * sine + CAP_HEIGHT_RATIO * cosine
         val fitX = if (extentX > 0f) pageWidth * FILL_RATIO / extentX else Float.MAX_VALUE

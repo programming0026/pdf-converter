@@ -15,7 +15,7 @@ import com.juniverse.gap.tools.PdfEngines
 class GapApplication : Application() {
     val settings by lazy { Settings(this) }
     val fileStore by lazy { FileStore(this) }
-    val engines by lazy { PdfEngines(this) }
+    val engines by lazy { PdfEngines() }
     val ads by lazy { AdManager(this) }
 
     /** Documents waiting to be opened in the viewer, by route identifier. */
@@ -25,6 +25,6 @@ class GapApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         PdfFiles.init(this)
-        Thread { fileStore.clearCaches() }.start()
+        fileStore.clearCachesAsync()
     }
 }

@@ -11,6 +11,7 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import com.juniverse.gap.BuildConfig
@@ -29,6 +30,11 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class AdManager(private val context: Context) {
     private val started = AtomicBoolean(false)
+    private val consentRequested = AtomicBoolean(false)
+    private val _privacyOptionsRequired = MutableStateFlow(false)
+
+    /** True when the user must be able to review or change the consent (shows the "Privacy options" entry). */
+    val privacyOptionsRequired: StateFlow<Boolean> = _privacyOptionsRequired.asStateFlow()
     private val _adsEnabled = MutableStateFlow(false)
     val adsEnabled: StateFlow<Boolean> = _adsEnabled.asStateFlow()
 
@@ -43,6 +49,7 @@ class AdManager(private val context: Context) {
      * @param activity the activity that shows the consent form
      */
     fun start(activity: Activity) {
+        if (!consentRequested.compareAndSet(false, true)) return
         val info = UserMessagingPlatform.getConsentInformation(activity)
         info.requestConsentInfoUpdate(
             activity,
@@ -50,6 +57,7 @@ class AdManager(private val context: Context) {
             {
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { error ->
                     if (error != null) Log.w(TAG, "Consent: ${error.message}")
+                    refreshPrivacyOptions(info)
                     if (info.canRequestAds()) initializeAds()
                 }
             },
@@ -58,8 +66,32 @@ class AdManager(private val context: Context) {
                 if (info.canRequestAds()) initializeAds()
             },
         )
-        // Users who already gave their consent in a previous session.
+        refreshPrivacyOptions(info)
         if (info.canRequestAds()) initializeAds()
+    }
+
+    /**
+     * Shows the form where the user reviews or changes the consent.
+     *
+     * @param activity the activity that shows the form
+     */
+    fun showPrivacyOptions(activity: Activity) {
+        UserMessagingPlatform.showPrivacyOptionsForm(activity) { error ->
+            if (error != null) Log.w(TAG, "Privacy options: ${error.message}")
+            val info = UserMessagingPlatform.getConsentInformation(activity)
+            refreshPrivacyOptions(info)
+            if (info.canRequestAds()) initializeAds()
+        }
+    }
+
+    /**
+     * Updates whether the "Privacy options" entry must be shown.
+     *
+     * @param info the consent information
+     */
+    private fun refreshPrivacyOptions(info: ConsentInformation) {
+        _privacyOptionsRequired.value =
+            info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
     }
 
     /** Initializes the ads SDK once and loads the first interstitial. */

@@ -6,25 +6,36 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-fun adProperty(name: String, testValue: String): String =
-    providers.gradleProperty(name).orElse(testValue).get()
+/**
+ * Reads a setting from an environment variable and, if it is not set, from a Gradle property
+ * (`~/.gradle/gradle.properties` or `-P`).
+ */
+fun setting(env: String, property: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: providers.gradleProperty(property).orNull?.takeIf { it.isNotBlank() }
 
-// Upload key of the release build: keystore.properties (storeFile, storePassword, keyAlias, keyPassword), which is
-// not in git. Without it the release is built unsigned.
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+fun signingValue(env: String, key: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProperties.getProperty(key)
 
-// Real AdMob ids of the release build, from ~/.gradle/gradle.properties or -P; the release build refuses to use
-// the test ids, so a store build never goes out with test ads.
-val releaseAdIds = listOf("gap.admob.appId", "gap.admob.bannerId", "gap.admob.interstitialId")
-    .associateWith { providers.gradleProperty(it).orNull }
-val googleTestAdPrefix = ""
+val signingStoreFile = signingValue("GAP_KEYSTORE_FILE", "storeFile")
+val signingStorePassword = signingValue("GAP_KEYSTORE_PASSWORD", "storePassword")
+val signingKeyAlias = signingValue("GAP_KEY_ALIAS", "keyAlias")
+val signingKeyPassword = signingValue("GAP_KEY_PASSWORD", "keyPassword")
+val hasSigning = listOf(signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword).all { !it.isNullOrBlank() }
 
-val testAppId = ""
-val testBannerId = ""
-val testInterstitialId = ""
+val releaseAdIds = mapOf(
+    "GAP_ADMOB_APP_ID" to setting("GAP_ADMOB_APP_ID", "gap.admob.appId"),
+    "GAP_ADMOB_BANNER_ID" to setting("GAP_ADMOB_BANNER_ID", "gap.admob.bannerId"),
+    "GAP_ADMOB_INTERSTITIAL_ID" to setting("GAP_ADMOB_INTERSTITIAL_ID", "gap.admob.interstitialId"),
+)
+val googleTestAdPrefix = "ca-app-pub-3940256099942544"
+
+val testAppId = "ca-app-pub-3940256099942544~3347511713"
+val testBannerId = "ca-app-pub-3940256099942544/9214589741"
+val testInterstitialId = "ca-app-pub-3940256099942544/1033173712"
 
 android {
     namespace = "com.juniverse.gap"
@@ -36,18 +47,18 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
-        manifestPlaceholders["admobAppId"] = adProperty("gap.admob.appId", testAppId)
-        buildConfigField("String", "ADMOB_BANNER_ID", "\"${adProperty("gap.admob.bannerId", testBannerId)}\"")
-        buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"${adProperty("gap.admob.interstitialId", testInterstitialId)}\"")
+        manifestPlaceholders["admobAppId"] = testAppId
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"$testBannerId\"")
+        buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$testInterstitialId\"")
     }
 
     signingConfigs {
-        if (keystoreProperties.isNotEmpty()) {
+        if (hasSigning) {
             create("release") {
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = rootProject.file(signingStoreFile!!)
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
             }
         }
     }
@@ -59,11 +70,11 @@ android {
             buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$testInterstitialId\"")
         }
         release {
-            if (keystoreProperties.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
-            manifestPlaceholders["admobAppId"] = releaseAdIds["gap.admob.appId"] ?: testAppId
-            buildConfigField("String", "ADMOB_BANNER_ID", "\"${releaseAdIds["gap.admob.bannerId"] ?: testBannerId}\"")
+            if (hasSigning) signingConfig = signingConfigs.getByName("release")
+            manifestPlaceholders["admobAppId"] = releaseAdIds["GAP_ADMOB_APP_ID"] ?: testAppId
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"${releaseAdIds["GAP_ADMOB_BANNER_ID"] ?: testBannerId}\"")
             buildConfigField(
-                "String", "ADMOB_INTERSTITIAL_ID", "\"${releaseAdIds["gap.admob.interstitialId"] ?: testInterstitialId}\"",
+                "String", "ADMOB_INTERSTITIAL_ID", "\"${releaseAdIds["GAP_ADMOB_INTERSTITIAL_ID"] ?: testInterstitialId}\"",
             )
             isMinifyEnabled = true
             isShrinkResources = true
@@ -100,7 +111,7 @@ val checkReleaseAdIds by tasks.registering {
         if (bad.isNotEmpty()) {
             throw GradleException(
                 "The release build needs the real AdMob ids; missing or test ids for: ${bad.joinToString()}. " +
-                    "Set them in ~/.gradle/gradle.properties or pass them with -P.",
+                    "Set the environment variables GAP_ADMOB_APP_ID, GAP_ADMOB_BANNER_ID and GAP_ADMOB_INTERSTITIAL_ID.",
             )
         }
     }
@@ -131,4 +142,6 @@ dependencies {
 
     implementation(libs.play.services.ads)
     implementation(libs.google.ump)
+
+    testImplementation(libs.junit)
 }

@@ -94,6 +94,12 @@ private fun GapNavigation(incoming: Uri?, onIncomingHandled: () -> Unit) {
     val scope = rememberCoroutineScope()
     val dark = LocalDarkTheme.current
 
+    /**
+     * Opens the viewer for a document: the address travels through the application container, not through the route.
+     *
+     * @param uri the address of the document
+     * @param controller the navigation controller that shows the viewer
+     */
     fun openViewer(uri: Uri, controller: NavController = nav) {
         val id = UUID.randomUUID().toString()
         app.viewerRequests[id] = uri
